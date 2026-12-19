@@ -6,6 +6,7 @@ codes, parish scoping and activity log used by Users.
 """
 from django import forms
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import ProtectedError, Q
 from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
@@ -44,6 +45,14 @@ class ScopedForm(StyledMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.parish = parish
         self.user = user
+
+    def radio(self, name, empty=None):
+        """Show a choice field as tappable chips instead of a dropdown."""
+        field = self.fields[name]
+        field.widget = forms.RadioSelect()
+        if empty is not None and hasattr(field, "empty_label"):
+            field.empty_label = empty
+        field.widget.choices = field.choices
 
     def limit_outstations(self, name="outstation"):
         qs = Outstation.objects.filter(parish=self.parish, is_active=True)
@@ -130,6 +139,15 @@ class Resource:
         qs, _ = self.scoped(request)
         return get_object_or_404(qs, pk=pk)
 
+    # hooks for resources that save more than one form at a time ----------
+    extra_template = None
+
+    def make_extra(self, request, parish, obj):
+        return None
+
+    def save_extra(self, extra, instance, request, parish):
+        pass
+
     # views --------------------------------------------------------------
     def list_view(self, request):
         qs, parish = self.scoped(request)
@@ -174,15 +192,24 @@ class Resource:
         creating = obj is None
         initial = self.initial(request, parish) if creating and self.initial else None
         form = self.form(request.POST or None, instance=obj, parish=parish, user=request.user, initial=initial)
-        if request.method == "POST" and form.is_valid():
-            instance = form.save(commit=False)
-            instance.parish = parish
-            if self.prepare:
-                self.prepare(instance, request)
-            instance.save()
-            form.save_m2m()
-            record(request.user, "created" if creating else "updated", self.label.title(), str(instance))
-            return done(f"{instance} {'added' if creating else 'updated'}.", refreshList={})
+        extra = self.make_extra(request, parish, obj)
+        if request.method == "POST":
+            form_ok = form.is_valid()
+            extra_ok = extra.is_valid() if extra is not None else True
+            if form_ok and extra_ok:
+                with transaction.atomic():
+                    instance = form.save(commit=False)
+                    instance.parish = parish
+                    if self.prepare:
+                        self.prepare(instance, request)
+                    instance.save()
+                    form.save_m2m()
+                    if extra is not None:
+                        self.save_extra(extra, instance, request, parish)
+                record(request.user, "created" if creating else "updated", self.label.title(), str(instance))
+                for label, name in getattr(form, "created", []):
+                    record(request.user, "created", label, name, f"Added from the {self.label} form")
+                return done(f"{instance} {'added' if creating else 'updated'}.", refreshList={})
         layout = []
         for row in self.layout:
             if isinstance(row, str):
@@ -193,7 +220,8 @@ class Resource:
                 layout[-1]["rows"].append([form[name] for name in row])
         action = self.url("create") if creating else self.url("edit", obj.pk)
         title = f"Add {self.label}" if creating else f"Edit {self.label}"
-        return render(request, "crud/_form.html", {"cfg": self, "form": form, "layout": layout, "action": action, "title": title})
+        ctx = {"cfg": self, "form": form, "layout": layout, "action": action, "title": title, "extra": extra, "obj": obj}
+        return render(request, "crud/_form.html", ctx)
 
     def delete_view(self, request, pk):
         obj = self.get(request, pk)

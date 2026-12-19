@@ -1,0 +1,19 @@
+{% load ui %}
+<div class="member" data-member>
+  <div class="member-head">
+    <span class="member-title"></span>
+    <button type="button" class="btn btn-ghost btn-icon" data-remove-member aria-label="Remove this member">{% icon "x" 16 %}</button>
+  </div>
+  {{ f.id }}<span hidden>{{ f.DELETE }}</span>
+  {% if f.non_field_errors %}<p class="err">{{ f.non_field_errors.0 }}</p>{% endif %}
+  <div class="grid-2">
+    {% include "partials/field.html" with field=f.first_name %}
+    {% include "partials/field.html" with field=f.last_name %}
+  </div>
+  <div class="grid-2">
+    {% include "partials/field.html" with field=f.date_of_birth %}
+    {% include "partials/field.html" with field=f.phone %}
+  </div>
+  {% include "partials/field.html" with field=f.gender %}
+  {% include "partials/field.html" with field=f.relationship %}
+</div>

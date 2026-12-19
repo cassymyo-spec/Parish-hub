@@ -209,3 +209,128 @@ class SacramentTests(Base):
         self.assertIn("Confirmations", html)
         sidebar = html.split('<nav class="nav"')[1].split("</nav>")[0]
         self.assertIn(">Sacraments<", sidebar)
+
+
+def members_data(rows, initial=0, existing=()):
+    data = {"members-TOTAL_FORMS": len(rows), "members-INITIAL_FORMS": initial, "members-MIN_NUM_FORMS": 0, "members-MAX_NUM_FORMS": 1000}
+    for i, row in enumerate(rows):
+        for key, value in row.items():
+            data[f"members-{i}-{key}"] = value
+    return data
+
+
+class FamilyWithMembersTests(Base):
+    def post_family(self, rows, **extra):
+        data = {"name": "Mutasa", "outstation": self.bvi.pk, "section": "", "address": "Bvirindi", "phone": ""}
+        data.update(extra)
+        data.update(members_data(rows))
+        self.login(self.admin)
+        return self.client.post(reverse("people:family_create"), data, **HX)
+
+    def test_members_become_congregants_with_family_details(self):
+        resp = self.post_family([
+            {"first_name": "Tapiwa", "gender": "M", "date_of_birth": "1980-02-03", "phone": "+263771112222", "relationship": "head"},
+            {"first_name": "Ruva", "last_name": "Chikwanha", "gender": "F", "relationship": "spouse"},
+        ])
+        self.assertEqual(resp.status_code, 204)
+        family = Family.objects.get(name="Mutasa")
+        tapiwa = family.members.get(first_name="Tapiwa")
+        self.assertEqual((tapiwa.last_name, tapiwa.phone, tapiwa.outstation, tapiwa.parish), ("Mutasa", "+263771112222", self.bvi, self.parish))
+        self.assertEqual(tapiwa.date_of_birth, date(1980, 2, 3))
+        self.assertEqual(family.members.get(first_name="Ruva").last_name, "Chikwanha")
+        self.assertEqual(family.head, tapiwa)
+
+    def test_blank_member_card_is_ignored(self):
+        resp = self.post_family([{"first_name": "Solo", "relationship": "head"}, {"relationship": "spouse"}])
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(Family.objects.get(name="Mutasa").members.count(), 1)
+
+    def test_family_without_members_is_allowed(self):
+        self.assertEqual(self.post_family([{"relationship": "head"}]).status_code, 204)
+        self.assertEqual(Family.objects.get(name="Mutasa").members.count(), 0)
+
+    def test_two_heads_rejected_and_nothing_saved(self):
+        resp = self.post_family([{"first_name": "A", "relationship": "head"}, {"first_name": "B", "relationship": "head"}])
+        self.assertContains(resp, "only have one head")
+        self.assertFalse(Family.objects.filter(name="Mutasa").exists())
+
+    def test_member_birth_date_cannot_be_future(self):
+        resp = self.post_family([{"first_name": "A", "date_of_birth": (date.today() + timedelta(days=5)).isoformat()}])
+        self.assertContains(resp, "cannot be in the future")
+        self.assertFalse(Family.objects.filter(name="Mutasa").exists())
+
+    def test_new_section_is_created_with_the_family(self):
+        resp = self.post_family([{"first_name": "A", "relationship": "head"}], new_section_name="St Joseph Youth")
+        self.assertEqual(resp.status_code, 204)
+        section = Section.objects.get(name="St Joseph Youth")
+        self.assertEqual((section.parish, section.outstation), (self.parish, self.bvi))
+        family = Family.objects.get(name="Mutasa")
+        self.assertEqual(family.section, section)
+        self.assertEqual(family.members.get().section, section)
+
+    def test_typing_an_existing_section_reuses_it(self):
+        self.post_family([{"first_name": "A"}], new_section_name="st ANNE")
+        self.assertEqual(Section.objects.filter(name__iexact="St Anne").count(), 1)
+        self.assertEqual(Family.objects.get(name="Mutasa").section, self.section)
+
+    def test_invalid_family_does_not_leave_a_new_section_behind(self):
+        resp = self.post_family([{"first_name": "A", "relationship": "head"}, {"first_name": "B", "relationship": "head"}], new_section_name="Ghost")
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Section.objects.filter(name="Ghost").exists())
+
+    def test_user_without_section_permission_cannot_add_sections(self):
+        role = Role.objects.create(name="Clerk", permissions=["congregants.view", "congregants.create"])
+        clerk = User.objects.create_user("clerk@t.test", "pw-Strong-123", first_name="C", last_name="K", parish=self.parish, role=role)
+        self.client.force_login(clerk)
+        url = reverse("people:congregant_create")
+        self.assertNotIn("data-add-toggle", self.client.get(url, **HX).content.decode())
+        resp = self.client.post(url, {"first_name": "Z", "last_name": "Y", "status": "active", "new_section_name": "Sneaky"}, **HX)
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Section.objects.filter(name="Sneaky").exists())
+        self.client.force_login(self.admin)
+        self.assertIn("data-add-toggle", self.client.get(url, **HX).content.decode())
+
+    def test_edit_family_updates_members_and_removal_keeps_person(self):
+        self.login(self.admin)
+        extra = self.person("Patience", "Chari", self.bvi, family=self.family, relationship="spouse")
+        data = {"name": "Chari", "outstation": self.luke.pk, "section": "", "address": "", "phone": ""}
+        rows = [
+            {"id": self.edmore.pk, "first_name": "Edmore", "last_name": "Chari", "relationship": "head", "phone": "0771"},
+            {"id": extra.pk, "first_name": "Patience", "last_name": "Chari", "relationship": "spouse", "DELETE": "on"},
+        ]
+        data.update(members_data(rows, initial=2))
+        self.assertEqual(self.client.post(reverse("people:family_edit", args=[self.family.pk]), data, **HX).status_code, 204)
+        self.edmore.refresh_from_db(); extra.refresh_from_db()
+        self.assertEqual((self.edmore.phone, self.edmore.outstation), ("0771", self.luke))
+        self.assertIsNone(extra.family)
+        self.assertTrue(Congregant.objects.filter(pk=extra.pk).exists())
+
+    def test_edit_form_lists_existing_members(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("people:family_edit", args=[self.family.pk]), **HX).content.decode()
+        self.assertIn("Edmore", html)
+        self.assertIn('name="members-0-first_name"', html)
+
+    def test_activity_logged_for_members_and_section(self):
+        from accounts.models import ActivityLog
+        self.post_family([{"first_name": "Tapiwa", "relationship": "head"}], new_section_name="Youth")
+        self.assertTrue(ActivityLog.objects.filter(target_type="Congregant", target_label="Tapiwa Mutasa").exists())
+        self.assertTrue(ActivityLog.objects.filter(target_type="Section", target_label="Youth").exists())
+
+    def test_member_cannot_be_added_to_other_parishes(self):
+        self.post_family([{"first_name": "Tapiwa"}])
+        self.assertEqual(Congregant.objects.filter(first_name="Tapiwa").get().parish, self.parish)
+
+
+class AccountMenuTests(Base):
+    def test_menu_has_profile_password_theme_and_signout(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("core:dashboard")).content.decode()
+        for needle in ("data-user-toggle", reverse("accounts:profile"), reverse("accounts:password_change"), "data-theme-toggle", "Sign out"):
+            self.assertIn(needle, html)
+
+    def test_online_label_is_gone_from_sidebar(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("core:dashboard")).content.decode()
+        self.assertNotIn('class="side-foot"', html)
+        self.assertNotIn(">Online<", html)

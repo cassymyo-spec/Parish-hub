@@ -31,3 +31,9 @@ Records (added after user management)
   Rules: one baptism per person, confirmation needs a baptism and cannot precede it, one head per family,
   people with sacrament records cannot be deleted. Outstation-limited users only see their own outstations.
   New record types can reuse core/crud.py (Resource) to get list, search, filters, modals and permissions.
+
+Account menu
+  The top-right avatar opens My profile, Change password, Dark/Light mode and Sign out.
+  The Online indicator is gone; a small Offline pill appears in the top bar only when the connection drops.
+Family form
+  Adding or editing a family also adds and edits its members (each is a congregant). Sections can be picked or typed in place.

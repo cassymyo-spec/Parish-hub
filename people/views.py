@@ -2,8 +2,9 @@ from django.db.models import Count, Q
 
 from accounts.views import parse_uuid
 from core.crud import Resource, scope_outstation
+from accounts.services import record
 
-from .forms import CongregantForm, FamilyForm, SectionForm
+from .forms import CongregantForm, FamilyForm, SectionForm, member_formset
 from .models import Congregant, Family, Section
 
 
@@ -90,8 +91,8 @@ congregants = Resource(
     search=["first_name", "last_name", "phone", "national_id", "family__name"], search_hint="Search name, phone, ID or family",
     tabs="people", tab_active="people:congregant_list", initial=congregant_initial, detail_ctx=congregant_detail,
     layout=[
-        "Personal details", ["first_name", "last_name"], ["gender", "date_of_birth"], ["phone", "email"], ["national_id", "occupation"], ["address"],
-        "Belonging", ["outstation", "section"], ["family", "relationship"], ["status"],
+        "Personal details", ["first_name", "last_name"], ["gender"], ["date_of_birth", "phone"], ["email", "national_id"], ["occupation", "address"],
+        "Belonging", ["outstation"], ["section"], ["family"], ["relationship"], ["status"],
     ],
     protected_msg="This person has sacrament records. Mark them as moved or deceased instead of deleting.",
     delete_note="People with sacrament records cannot be deleted.",
@@ -112,15 +113,50 @@ def family_detail(request, obj):
     return {"members": obj.members.select_related("baptism", "confirmation").order_by("date_of_birth")}
 
 
-families = Resource(
+class FamilyResource(Resource):
+    """Family form that also creates and edits the household's members (each one is a congregant)."""
+
+    extra_template = "people/_family_members.html"
+
+    def make_extra(self, request, parish, obj):
+        creating = obj is None
+        queryset = Congregant.objects.none() if creating else obj.members.order_by("date_of_birth", "first_name")
+        kwargs = {"queryset": queryset, "prefix": "members"}
+        if creating:
+            kwargs["initial"] = [{"relationship": Congregant.HEAD}]
+        data = request.POST if request.method == "POST" else None
+        return member_formset(1 if creating else 0)(data, **kwargs)
+
+    def save_extra(self, formset, family, request, parish):
+        for form in formset.forms:
+            if formset._should_delete_form(form):
+                if not form.instance._state.adding:  # taking someone out of a family never deletes the person
+                    Congregant.objects.filter(pk=form.instance.pk).update(family=None, relationship="")
+                continue
+            if not form.has_changed():
+                continue
+            is_new = form.instance._state.adding
+            member = form.save(commit=False)
+            member.parish = parish
+            member.family = family
+            member.last_name = (member.last_name or "").strip() or family.name
+            if not member.address:
+                member.address = family.address
+            member.save()
+            if is_new:
+                record(request.user, "created", "Congregant", member.full_name, f"Member of {family}")
+        family.members.update(outstation_id=family.outstation_id, section_id=family.section_id)
+
+
+families = FamilyResource(
     key="family", ns="people", prefix="families", model=Family, form=FamilyForm,
     perm="families", label="family", plural="families", heading="Congregants",
     subtitle="Households grouped by outstation and section.",
     queryset=family_qs, rows_template="people/_family_rows.html", detail_template="people/_family_detail.html",
     filters_template="people/_congregant_filters_light.html", apply_filters=station_section_filters, extras=family_extras,
     search=["name", "phone", "address"], search_hint="Search family, phone or address",
-    tabs="people", tab_active="people:family_list", detail_ctx=family_detail, form_size="",
-    layout=[["name"], ["outstation", "section"], ["address"], ["phone"]],
+    tabs="people", tab_active="people:family_list", detail_ctx=family_detail, form_size="modal-lg",
+    layout=["Household", ["name"], ["outstation"], ["section"], ["address", "phone"]],
     delete_note="Members stay in the register but are no longer linked to this family.",
 )
 

@@ -1,0 +1,16 @@
+{% load ui %}
+<div class="field">
+  <span class="label">{{ field.label }}</span>
+  <div class="chips">
+    {% for opt in field %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
+    {% if add %}<button type="button" class="chip-btn chip-add {% if add.value %}is-on{% endif %}" data-add-toggle="#add-{{ field.html_name }}" data-clear="{{ field.html_name }}">{% icon "plus" 14 %}New {{ field.field.add_label }}</button>{% endif %}
+  </div>
+  {% for error in field.errors %}<p class="err">{{ error }}</p>{% endfor %}
+  {% if field.help_text and not nohelp %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}
+  {% if add %}
+  <div id="add-{{ field.html_name }}" class="inline-box" {% if not add.value and not add.errors %}hidden{% endif %}>
+    {% include "partials/field.html" with field=add nohelp=True %}
+    <p class="hint">Saved together with this record and added to the list for next time.</p>
+  </div>
+  {% endif %}
+</div>

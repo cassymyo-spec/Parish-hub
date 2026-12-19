@@ -3,7 +3,7 @@
 {% block size %}{{ cfg.form_size }}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<form class="modal-body form sectioned" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" novalidate>
+<form class="modal-body form sectioned" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" novalidate {% if extra %}data-members-form{% endif %}>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
   {% for section in layout %}
@@ -15,6 +15,7 @@
     {% endfor %}
   </section>
   {% endfor %}
+  {% if extra and cfg.extra_template %}{% include cfg.extra_template %}{% endif %}
   <div class="modal-foot sticky">
     <button class="btn btn-ghost" type="button" data-close>Cancel</button>
     <button class="btn btn-primary" type="submit">{{ title }}</button>

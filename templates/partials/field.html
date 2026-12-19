@@ -1,6 +1,10 @@
+{% load ui %}{% if field.field.widget.input_type == "radio" %}
+{% include "partials/picker.html" with add=field|add_field %}
+{% else %}
 <div class="field">
   <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
   {% for error in field.errors %}<p class="err">{{ error }}</p>{% endfor %}
   {% if field.help_text and not nohelp %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}
 </div>
+{% endif %}

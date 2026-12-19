@@ -62,6 +62,26 @@
     }
   }
 
+  function syncSurname(scope) {
+    $$("[data-members-form]", scope).forEach(function (form) {
+      var name = $("input[name=name]", form);
+      if (!name) return;
+      var fallback = name.value.trim() || "Same as family";
+      $$("[data-member] input[name$=-last_name]", form).forEach(function (i) { i.placeholder = fallback; });
+    });
+  }
+
+  function closeAddBox(form, radioName) {
+    var chip = $("[data-clear='" + radioName + "']", form);
+    if (!chip) return;
+    var box = $(chip.getAttribute("data-add-toggle"), form);
+    if (box && !box.hidden) {
+      box.hidden = true;
+      $$("input", box).forEach(function (i) { i.value = ""; });
+    }
+    chip.classList.remove("is-on");
+  }
+
   function setConnection() {
     var online = navigator.onLine;
     document.documentElement.classList.toggle("is-offline", !online);
@@ -100,6 +120,7 @@
     if (e.target && e.target.id === "modal-root") {
       syncClergy(e.target);
       syncFill(e.target);
+      syncSurname(e.target);
       var first = $("input:not([type=hidden]):not([type=checkbox]):not([disabled]), select:not([disabled])", e.target);
       if (first) first.focus();
     }
@@ -108,20 +129,37 @@
   body.addEventListener("htmx:sendError", function () { toast("No connection. Check your network and try again.", "error"); });
 
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeUserMenus();
     if (e.key === "Escape" && modalRoot() && modalRoot().firstElementChild) closeModal();
   });
 
   document.addEventListener("change", function (e) {
     if (e.target.name === "is_clergy") syncClergy(e.target.closest("form") || document);
     if (e.target.name === "role") setNewRole(e.target.closest("form"), false);
+    if (e.target.type === "radio" && e.target.closest("form")) closeAddBox(e.target.closest("form"), e.target.name);
   });
 
   document.addEventListener("input", function (e) {
     if (e.target.matches && e.target.matches("[name=position]")) syncFill(document);
+    if (e.target.matches && e.target.matches("[data-members-form] input[name=name]")) syncSurname(e.target.closest("form"));
   });
+
+  function closeUserMenus() {
+    $$("[data-usermenu] .pop").forEach(function (p) { p.hidden = true; });
+    $$("[data-user-toggle]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+  }
 
   document.addEventListener("click", function (e) {
     var t = e.target;
+    var utoggle = t.closest("[data-user-toggle]");
+    if (utoggle) {
+      var pop = $(".pop", utoggle.parentElement), open = pop.hidden;
+      closeUserMenus();
+      pop.hidden = !open;
+      utoggle.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
+    if (!t.closest("[data-usermenu]") || t.closest(".pop a, .pop [data-theme-toggle]")) closeUserMenus();
     if (t.classList && t.classList.contains("modal-backdrop")) return closeModal();
     if (t.closest("[data-close]")) return closeModal();
 
@@ -148,6 +186,52 @@
         target.dispatchEvent(new Event("input", { bubbles: true }));
         syncFill(document);
       }
+      return;
+    }
+
+    var addToggle = t.closest("[data-add-toggle]");
+    if (addToggle) {
+      var af = addToggle.closest("form"), abox = $(addToggle.getAttribute("data-add-toggle"), af);
+      var radioName = addToggle.getAttribute("data-clear");
+      var opening = abox.hidden;
+      if (opening) {
+        abox.hidden = false;
+        addToggle.classList.add("is-on");
+        $$("input[name=" + radioName + "]", af).forEach(function (r) { r.checked = false; });
+        var firstInput = $("input", abox);
+        if (firstInput) firstInput.focus();
+      } else {
+        closeAddBox(af, radioName);
+        var none = $("input[name=" + radioName + "][value='']", af);
+        if (none) none.checked = true;
+      }
+      return;
+    }
+
+    var addMember = t.closest("[data-add-member]");
+    if (addMember) {
+      var mf = addMember.closest("form"), tpl = $("template[data-member-template]", mf);
+      var list = $("[data-member-list]", mf), total = $("input[name$=TOTAL_FORMS]", mf);
+      var idx = parseInt(total.value, 10), holder = document.createElement("div");
+      holder.innerHTML = tpl.innerHTML.replace(/__prefix__/g, idx).trim();
+      var card = holder.firstElementChild;
+      list.appendChild(card);
+      total.value = idx + 1;
+      var taken = $$("[data-member]:not([hidden]) input[name$=-relationship]:checked", list).map(function (r) { return r.value; });
+      var pick = taken.indexOf("head") < 0 ? "head" : taken.indexOf("spouse") < 0 ? "spouse" : "child";
+      var radio = $("input[name$=-relationship][value=" + pick + "]", card);
+      if (radio) radio.checked = true;
+      syncSurname(mf);
+      var nameInput = $("input[type=text]", card);
+      if (nameInput) nameInput.focus();
+      return;
+    }
+
+    var removeMember = t.closest("[data-remove-member]");
+    if (removeMember) {
+      var mc = removeMember.closest("[data-member]");
+      var mid = $("input[name$=-id]", mc), del = $("input[name$=-DELETE]", mc);
+      if (mid && mid.value && del) { del.checked = true; mc.hidden = true; } else { mc.remove(); }
       return;
     }
 

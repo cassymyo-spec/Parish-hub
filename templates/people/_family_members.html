@@ -1,0 +1,12 @@
+{% load ui %}
+<section class="form-section members">
+  <h3>Family members</h3>
+  <p class="hint">Everyone you add here also joins the congregant register with the family surname, outstation and section. Leave surname empty to use the family name.</p>
+  {{ extra.management_form }}
+  {% for e in extra.non_form_errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <div class="member-list" data-member-list>
+    {% for f in extra %}{% include "people/_member_card.html" with f=f %}{% endfor %}
+  </div>
+  <button type="button" class="btn btn-secondary" data-add-member>{% icon "plus" 16 %}Add member</button>
+  <template data-member-template>{% include "people/_member_card.html" with f=extra.empty_form %}</template>
+</section>
