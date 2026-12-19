@@ -8,7 +8,7 @@ from .models import Guild, GuildMembership
 class GuildForm(ScopedForm):
     advisors = forms.ModelMultipleChoiceField(
         queryset=Congregant.objects.none(), required=False,
-        widget=forms.SelectMultiple(attrs={"class": "input guild-advisors", "data-searchable": "true", "size": 1}),
+        widget=forms.SelectMultiple(attrs={"class": "input guild-advisors", "data-searchable": "true", "size": 6, "aria-label": "Select youth guild advisors"}),
         help_text="For youth guilds only. Select one or more congregants.",
     )
 
@@ -19,8 +19,15 @@ class GuildForm(ScopedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["advisors"].queryset = Congregant.objects.filter(parish=self.parish, status="active").order_by("first_name", "last_name")
+        advisor_qs = Congregant.objects.none()
+        if self.parish is not None:
+            advisor_qs = Congregant.objects.filter(
+                parish=self.parish,
+                status=Congregant.STATUSES[0][0],
+            ).order_by("last_name", "first_name")
+        self.fields["advisors"].queryset = advisor_qs
         self.fields["advisors"].label = "Advisors"
+        self.fields["advisors"].help_text = "Youth guilds only. Search and select one or more congregants."
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -49,7 +56,13 @@ class AddMemberForm(ScopedForm):
         super().__init__(*args, **kwargs)
         self.guild = guild
         active_ids = GuildMembership.objects.filter(parish=self.parish, status="active").values_list("congregant_id", flat=True)
-        self.fields["congregant"].queryset = Congregant.objects.filter(parish=self.parish, status="active").exclude(pk__in=active_ids)
+        congregants = Congregant.objects.none()
+        if self.parish is not None:
+            congregants = Congregant.objects.filter(
+                parish=self.parish, status=Congregant.STATUSES[0][0]
+            ).exclude(pk__in=active_ids).order_by("last_name", "first_name")
+        self.fields["congregant"].queryset = congregants
+        self.fields["congregant"].widget.attrs.update({"class": "input guild-congregant-select"})
 
 class TransferForm(ScopedForm):
     to_guild = forms.ModelChoiceField(queryset=Guild.objects.none(), label="Transfer to guild")

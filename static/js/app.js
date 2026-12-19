@@ -277,8 +277,24 @@
   body.addEventListener("htmx:sendError", function () { toast("No connection. Check your network and try again.", "error"); });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeUserMenus();
-    if (e.key === "Escape" && modalRoot() && modalRoot().firstElementChild) closeModal();
+    if (e.key !== "Escape") return;
+    closeUserMenus();
+
+    // Close the top-most application modal first. Several screens (finance
+    // quick-create and family-member editor) use nested, component-level
+    // dialogs rather than the shared HTMX modal root.
+    var financeModal = $(".fin-modal-backdrop.open");
+    if (financeModal) {
+      financeModal.classList.remove("open");
+      return;
+    }
+    var memberEditor = $("[data-member-editor]:not([hidden])");
+    if (memberEditor) {
+      var cancel = $("[data-member-cancel]", memberEditor);
+      if (cancel) cancel.click();
+      return;
+    }
+    if (modalRoot() && modalRoot().firstElementChild) closeModal();
   });
 
   document.addEventListener("change", function (e) {
@@ -341,6 +357,11 @@
     }
     if (!t.closest("[data-usermenu]") || t.closest(".pop a, .pop [data-theme-toggle]")) closeUserMenus();
     if (t.classList && t.classList.contains("modal-backdrop")) return closeModal();
+    if (t.classList && t.classList.contains("member-editor-backdrop")) {
+      var memberCancel = $("[data-member-cancel]", t);
+      if (memberCancel) memberCancel.click();
+      return;
+    }
     if (t.closest("[data-close]")) return closeModal();
 
     var menu = t.closest("[data-menu]");

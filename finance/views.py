@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Sum, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from accounts.permissions import require
@@ -104,13 +104,15 @@ def transaction_list(request):
     category = request.GET.get("category", "")
     account = request.GET.get("account", "")
     status = request.GET.get("status", "posted")
+    search = request.GET.get("q", "").strip()
     if kind in ("income", "expense"): qs = qs.filter(kind=kind)
     if category: qs = qs.filter(category_id=category)
     if account: qs = qs.filter(account_id=account)
     if status in ("draft", "posted", "void"): qs = qs.filter(status=status)
+    if search: qs = qs.filter(Q(description__icontains=search) | Q(reference__icontains=search) | Q(payer_payee__icontains=search))
     return render(request, "finance/transactions.html", {
         "transactions": qs, "start": start, "end": end, "kind": kind,
-        "category": category, "account": account, "status": status,
+        "category": category, "account": account, "status": status, "search": search,
         "categories": parish.finance_categories.filter(is_active=True),
         "accounts": parish.finance_accounts.filter(is_active=True),
     })
@@ -179,8 +181,10 @@ def category_create(request):
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False); obj.parish = parish
         obj.save()
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"id": str(obj.pk), "label": f"{obj.get_kind_display()} · {obj.name}", "kind": obj.kind})
         messages.success(request, "Category created.")
-        return redirect("finance:categories")
+        return redirect(request.POST.get("next") or "finance:categories")
     return render(request, "finance/category_form.html", {"form": form, "title": "Create category"})
 
 
