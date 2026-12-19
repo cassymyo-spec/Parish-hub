@@ -3,10 +3,11 @@
 {% block title %}{{ cfg.label|capfirst }}{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <dl class="kv">
+  <div class="profile-hero"><span class="profile-icon">{% icon "book-open" 18 %}</span><div class="profile-hero-main"><p class="profile-kicker">Sacramental record</p><h3>{{ cfg.label|capfirst }}</h3><p>Official parish register details.</p></div></div>
+  <section class="profile-section"><div class="profile-section-head"><div><h3>Record details</h3><p>Information saved in the parish register.</p></div></div><dl class="profile-kv">
     {% for label, value in fields %}{% if value %}<dt>{{ label }}</dt><dd>{% if value.year %}{{ value|date:"j F Y" }}{% else %}{{ value }}{% endif %}</dd>{% endif %}{% endfor %}
-  </dl>
-  <div class="actions-row">
+  </dl></section>
+  <div class="profile-actions">
     {% if user|can:"certificates.view" %}<a class="btn btn-primary" href="{% url 'sacraments:certificate' cfg.key obj.pk %}" target="_blank" rel="noopener">{% icon "printer" 16 %}Print certificate</a>{% endif %}
     {% if user|can:"sacraments.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
     {% if user|can:"sacraments.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}

@@ -4,17 +4,17 @@
 {% block title %}Congregant{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <div class="person" style="margin-bottom:16px">
+  <div class="profile-hero">
     <span class="avatar avatar-lg">{{ obj.initials }}</span>
     <div style="min-width:0">
-      <b style="font-size:16px">{{ obj.full_name }}</b>
+      <p class="profile-kicker">Congregant profile</p><h2>{{ obj.full_name }}</h2>
       <div style="margin-top:6px">
         {% if obj.status == "active" %}<span class="badge badge-green">Active</span>{% elif obj.status == "moved" %}<span class="badge badge-amber">Moved away</span>{% else %}<span class="badge">Deceased</span>{% endif %}
         {% if obj.relationship %}<span class="badge">{{ obj.get_relationship_display }}</span>{% endif %}
       </div>
     </div>
   </div>
-  <dl class="kv">
+  <section class="profile-section"><div class="profile-section-head"><div><h3>Personal information</h3><p>Contact and parish registration details.</p></div></div><dl class="profile-kv">
     <dt>Gender</dt><dd>{{ obj.get_gender_display|default:"Not set" }}</dd>
     <dt>Born</dt><dd>{% if obj.date_of_birth %}{{ obj.date_of_birth|date:"j M Y" }} ({{ obj.age }} yrs){% else %}Not set{% endif %}</dd>
     <dt>Phone</dt><dd>{{ obj.phone|default:"Not provided" }}</dd>
@@ -25,9 +25,9 @@
     <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
     <dt>Section</dt><dd>{{ obj.section.name|default:"None" }}</dd>
     <dt>Family</dt><dd>{% if obj.family %}{{ obj.family }}{% else %}None{% endif %}</dd>
-  </dl>
+  </dl></section>
 
-  <h3 class="sub-h">Sacraments</h3>
+  <section class="profile-section"><div class="profile-section-head"><div><h3>Sacraments</h3><p>Recorded sacramental milestones.</p></div></div>
   <div class="sacr-list">
     <div class="sacr">
       <span class="ic">{% icon "droplet" 16 %}</span>
@@ -58,9 +58,9 @@
       <div class="acts">{% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'marriage' m.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}</div>
     </div>
     {% endfor %}
-  </div>
+  </div></section>
 
-  <div class="actions-row">
+  <div class="profile-actions">
     {% if user|can:"congregants.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
     {% if user|can:"congregants.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
   </div>

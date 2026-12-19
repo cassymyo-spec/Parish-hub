@@ -3,13 +3,14 @@
 {% block title %}{{ obj }}{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <dl class="kv">
+  <div class="profile-hero"><span class="profile-icon">{% icon "house" 18 %}</span><div class="profile-hero-main"><p class="profile-kicker">Household profile</p><h3>{{ obj }}</h3><p>Family registration and members.</p></div></div>
+  <section class="profile-section"><div class="profile-section-head"><div><h3>Family information</h3><p>Parish location and household contact details.</p></div></div><dl class="profile-kv">
     <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
     <dt>Section</dt><dd>{{ obj.section.name|default:"None" }}</dd>
     <dt>Address</dt><dd>{{ obj.address|default:"Not provided" }}</dd>
     <dt>Phone</dt><dd>{{ obj.phone|default:"Not provided" }}</dd>
-  </dl>
-  <h3 class="sub-h">Members</h3>
+  </dl></section>
+  <section class="profile-section"><div class="profile-section-head"><div><h3>Family members</h3><p>People registered under this household.</p></div><span class="pill">{{ members|length }} members</span></div>
   <div class="sacr-list">
     {% for m in members %}
     <div class="sacr" tabindex="0" hx-get="{% url 'people:congregant_detail' m.pk %}" hx-target="#modal-root" style="cursor:pointer">
@@ -21,7 +22,7 @@
     <p class="hint">No members yet.</p>
     {% endfor %}
   </div>
-  <div class="actions-row">
+  </section><div class="profile-actions">
     {% if user|can:"congregants.create" %}<button class="btn btn-primary" hx-get="{% url 'people:congregant_create' %}?family={{ obj.pk }}" hx-target="#modal-root">{% icon "plus" 16 %}Add member</button>{% endif %}
     {% if user|can:"families.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
     {% if user|can:"families.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
