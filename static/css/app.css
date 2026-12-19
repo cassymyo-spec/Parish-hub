@@ -537,3 +537,24 @@ h1,h2,h3,h4,.page-head h1,.dash-intro h1,.section-heading h2,.panel-heading h2,.
 @keyframes search-spin{to{transform:rotate(360deg)}}
 .filters .search .input{padding-right:38px}
 @media(max-width:600px){.profile-info-grid{grid-template-columns:1fr}.profile-info-item{grid-template-columns:minmax(112px,.72fr) minmax(0,1.28fr);gap:10px;padding:10px 0}}
+
+/* Auth pages: graphite sketch of church icons behind the card */
+.auth { position: relative; isolation: isolate; overflow: hidden; }
+.auth::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background-color: #3f4652; opacity: 0.34;
+  -webkit-mask: url("../img/graphite.png") center top / 720px 600px repeat;
+  mask: url("../img/graphite.png") center top / 720px 600px repeat;
+}
+.auth::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 560px 480px at 50% 50%, var(--bg) 0%, var(--bg) 26%, transparent 100%);
+}
+.dark .auth::before { background-color: #e5e7eb; opacity: 0.16; }
+.auth .auth-card { border-radius: 16px; box-shadow: 0 14px 36px -10px rgba(22, 34, 48, 0.2), 0 2px 8px rgba(22, 34, 48, 0.06); }
+.dark .auth .auth-card { box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4); }
+.auth > div { width: 100%; max-width: 400px; }
+@media (max-width: 600px) {
+  .auth::before { -webkit-mask-size: 540px 450px; mask-size: 540px 450px; }
+  .auth::after { background: radial-gradient(ellipse 330px 330px at 50% 36%, var(--bg) 0%, var(--bg) 30%, transparent 100%); }
+}

@@ -594,3 +594,70 @@ class RolesUnderUsersTests(Base):
     def test_user_detail_uuid_route_still_resolves(self):
         self.login(self.admin)
         self.assertEqual(self.client.get(reverse("accounts:user_detail", args=[self.secretary.pk]), **HX).status_code, 200)
+
+
+class LoginPageTests(Base):
+    def test_login_page_has_no_placeholder_or_hint(self):
+        response = self.client.get(reverse("accounts:login"))
+        self.assertNotContains(response, "you@parish.org")
+        self.assertNotContains(response, "First time here")
+
+    def test_first_login_goes_straight_to_password_change(self):
+        self.secretary.must_change_password = True
+        self.secretary.save()
+        response = self.client.post(reverse("accounts:login"), {"username": "sec@x.org", "password": "Pass12345!x"})
+        self.assertRedirects(response, reverse("accounts:password_change"))
+
+
+class EmailSettingsTests(Base):
+    def form(self, **extra):
+        data = {"host": "smtp.example.org", "port": 465, "security": "ssl", "username": "mailer", "password": "s3cret-pass", "from_name": "St Paul's", "from_email": "parish@example.org"}
+        data.update(extra)
+        return data
+
+    def test_secretary_cannot_open_settings(self):
+        self.login(self.secretary)
+        self.assertEqual(self.client.get(reverse("core:settings")).status_code, 403)
+
+    def test_admin_saves_settings_with_encrypted_password(self):
+        from core.models import EmailSettings
+
+        self.login(self.admin)
+        response = self.client.post(reverse("core:settings"), self.form())
+        self.assertRedirects(response, reverse("core:settings"))
+        conf = EmailSettings.load()
+        self.assertEqual(conf.host, "smtp.example.org")
+        self.assertNotIn("s3cret-pass", conf.password_encrypted)
+        self.assertEqual(conf.password, "s3cret-pass")
+        self.assertNotContains(self.client.get(reverse("core:settings")), "s3cret-pass")
+
+    def test_blank_password_keeps_saved_one(self):
+        from core.models import EmailSettings
+
+        self.login(self.admin)
+        self.client.post(reverse("core:settings"), self.form())
+        self.client.post(reverse("core:settings"), self.form(password="", port=587, security="tls"))
+        conf = EmailSettings.load()
+        self.assertEqual(conf.password, "s3cret-pass")
+        self.assertEqual(conf.security, "tls")
+
+    def test_sender_required_when_host_set(self):
+        self.login(self.admin)
+        response = self.client.post(reverse("core:settings"), self.form(from_email=""))
+        self.assertContains(response, "Enter the address emails are sent from.")
+
+    def test_backend_uses_saved_settings(self):
+        from django.core.mail import get_connection
+
+        from core.models import EmailSettings
+
+        conf = EmailSettings.load()
+        conf.host, conf.port, conf.security, conf.from_email = "smtp.example.org", 465, "ssl", "parish@example.org"
+        conf.username = "mailer"
+        conf.set_password("pw")
+        conf.save()
+        backend = get_connection("core.mail.ConfiguredEmailBackend")
+        self.assertEqual(backend.inner.host, "smtp.example.org")
+        self.assertTrue(backend.inner.use_ssl)
+        self.assertFalse(backend.inner.use_tls)
+        self.assertEqual(backend.inner.password, "pw")

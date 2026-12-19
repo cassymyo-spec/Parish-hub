@@ -42,3 +42,52 @@ class Outstation(SyncModel):
 
     def __str__(self):
         return self.name
+
+
+class EmailSettings(models.Model):
+    SECURITY_NONE = "none"
+    SECURITY_TLS = "tls"
+    SECURITY_SSL = "ssl"
+    SECURITY_CHOICES = [
+        (SECURITY_TLS, "TLS (STARTTLS)"),
+        (SECURITY_SSL, "SSL"),
+        (SECURITY_NONE, "None"),
+    ]
+
+    host = models.CharField(max_length=255, blank=True)
+    port = models.PositiveIntegerField(default=587)
+    security = models.CharField(max_length=4, choices=SECURITY_CHOICES, default=SECURITY_TLS)
+    username = models.CharField(max_length=255, blank=True)
+    password_encrypted = models.TextField(blank=True)
+    from_name = models.CharField(max_length=120, blank=True)
+    from_email = models.EmailField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "email settings"
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def is_configured(self):
+        return bool(self.host and self.from_email)
+
+    @property
+    def password(self):
+        from .crypto import decrypt
+
+        return decrypt(self.password_encrypted)
+
+    def set_password(self, raw):
+        from .crypto import encrypt
+
+        self.password_encrypted = encrypt(raw) if raw else ""
+
+    @property
+    def from_address(self):
+        from email.utils import formataddr
+
+        return formataddr((self.from_name, self.from_email)) if self.from_name else self.from_email

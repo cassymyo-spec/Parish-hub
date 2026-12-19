@@ -26,7 +26,7 @@ class StyledMixin:
 class LoginForm(StyledMixin, AuthenticationForm):
     username = forms.EmailField(
         label="Email",
-        widget=forms.EmailInput(attrs={"autofocus": True, "autocomplete": "email", "placeholder": "you@parish.org"}),
+        widget=forms.EmailInput(attrs={"autofocus": True, "autocomplete": "email"}),
     )
     password = forms.CharField(
         label="Password",

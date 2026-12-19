@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from django.contrib import messages
@@ -31,6 +32,8 @@ from .permissions import MODULES, OPS, forbidden, is_htmx, module_ops, require, 
 from .tokens import reset_token_generator
 from .services import current_parish, is_last_admin, record, temp_password, visible_users
 
+logger = logging.getLogger(__name__)
+
 PAGE_SIZE = 15
 LOG_PAGE_SIZE = 25
 
@@ -62,6 +65,11 @@ class SignInView(LoginView):
         ctx["parish_name"] = parishes[0].name if len(parishes) == 1 else ""
         return ctx
 
+    def get_success_url(self):
+        if self.request.user.must_change_password:
+            return reverse("accounts:password_change")
+        return super().get_success_url()
+
     def form_valid(self, form):
         response = super().form_valid(form)
         if not form.cleaned_data.get("remember_me"):
@@ -80,6 +88,14 @@ class ForgotPasswordView(PasswordResetView):
     subject_template_name = "emails/password_reset_subject.txt"
     success_url = reverse_lazy("accounts:password_reset_sent")
     token_generator = reset_token_generator
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except Exception:
+            logger.exception("Password reset email failed")
+            form.add_error("email", "We could not send the email. Ask your parish administrator for a temporary password.")
+            return self.form_invalid(form)
 
 
 class ResetConfirmView(PasswordResetConfirmView):

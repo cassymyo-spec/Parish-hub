@@ -2,11 +2,13 @@ import json
 import calendar
 from datetime import date, timedelta
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.mail import EmailMessage
 from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -15,8 +17,8 @@ from accounts.models import ActivityLog, User
 from accounts.permissions import forbidden, is_htmx, require, toast_header
 from accounts.services import current_parish, record, visible_users
 
-from .forms import OutstationForm, ParishForm
-from .models import Outstation, Parish
+from .forms import EmailSettingsForm, OutstationForm, ParishForm
+from .models import EmailSettings, Outstation, Parish
 
 
 def permission_denied(request, exception=None):
@@ -121,7 +123,7 @@ def offline(request):
 
 @never_cache
 def service_worker(request):
-    body = render(request, "sw.js", {"precache": [static("css/app.css"), static("js/app.js"), static("js/htmx.min.js"), static("img/icon.svg")]}).content
+    body = render(request, "sw.js", {"precache": [static("css/app.css"), static("js/app.js"), static("js/htmx.min.js"), static("img/icon.svg"), static("img/graphite.png")]}).content
     return HttpResponse(body, content_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
 
 
@@ -224,3 +226,38 @@ def outstation_delete(request, pk):
             headers={"HX-Trigger": toast_header(f"{name} deleted.", closeModal={}, refreshParish={})},
         )
     return render(request, "parish/_station_delete.html", {"station": station})
+
+
+@require("settings.view")
+def settings_page(request):
+    conf = EmailSettings.load()
+    form = EmailSettingsForm(request.POST or None, instance=conf)
+    if request.method == "POST":
+        if not request.user.can("settings.edit"):
+            return forbidden(request)
+        if form.is_valid():
+            form.save()
+            record(request.user, "updated", "Settings", "Email settings")
+            messages.success(request, "Email settings saved.")
+            return redirect("core:settings")
+    return render(request, "settings/index.html", {"form": form, "conf": conf, "can_edit": request.user.can("settings.edit")})
+
+
+@require("settings.edit")
+def settings_test_email(request):
+    if request.method != "POST":
+        return forbidden(request)
+    conf = EmailSettings.load()
+    if not conf.is_configured:
+        return HttpResponse(status=204, headers={"HX-Trigger": toast_header("Save the mail server and sender email first.", "error")})
+    try:
+        sent = EmailMessage(
+            "Parish Hub test email",
+            "This is a test email from Parish Hub. Your email settings work.",
+            to=[request.user.email],
+        ).send()
+    except Exception as exc:
+        detail = str(exc).strip().splitlines()[0][:140] if str(exc).strip() else exc.__class__.__name__
+        return HttpResponse(status=204, headers={"HX-Trigger": toast_header(f"Test failed: {detail}", "error")})
+    message = f"Test email sent to {request.user.email}." if sent else "The server accepted no message."
+    return HttpResponse(status=204, headers={"HX-Trigger": toast_header(message, "success" if sent else "error")})

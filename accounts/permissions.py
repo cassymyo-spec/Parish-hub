@@ -16,15 +16,21 @@ MODULES = [
     ("guilds", "Guilds"),
     ("reports", "Reports"),
     ("logs", "Activity log"),
+    ("settings", "Settings"),
 ]
 
 OPS = [("view", "View"), ("create", "Create"), ("edit", "Edit"), ("delete", "Delete")]
 
 VIEW_ONLY = {"reports", "logs"}
+VIEW_EDIT = {"settings"}
 
 
 def module_ops(module):
-    return [op for op in OPS if op[0] == "view"] if module in VIEW_ONLY else OPS
+    if module in VIEW_ONLY:
+        return [op for op in OPS if op[0] == "view"]
+    if module in VIEW_EDIT:
+        return [op for op in OPS if op[0] in ("view", "edit")]
+    return OPS
 
 
 ALL_CODES = [f"{m}.{op}" for m, _ in MODULES for op, _ in module_ops(m)]
@@ -48,7 +54,7 @@ DEFAULT_ROLES = [
         "name": "Parish Priest",
         "description": "Oversees parish records and finances. Cannot delete users or edit roles.",
         "permissions": set(ALL_CODES)
-        - {"users.delete", "roles.create", "roles.edit", "roles.delete", "parish.delete"},
+        - {"users.delete", "roles.create", "roles.edit", "roles.delete", "parish.delete", "settings.view", "settings.edit"},
     },
     {
         "name": "Secretary",
