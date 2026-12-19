@@ -1,12 +1,21 @@
 {% load ui %}
 <section class="form-section members">
-  <h3>Family members</h3>
-  <p class="hint">Everyone you add here also joins the congregant register with the family surname, outstation and section. Leave surname empty to use the family name.</p>
+  <div class="members-heading">
+    <div><h3>Family members</h3><p class="hint">Add each person separately. Review the household, then save everyone together.</p></div>
+    <span class="member-count" data-member-count>0 added</span>
+  </div>
   {{ extra.management_form }}
   {% for e in extra.non_form_errors %}<p class="err">{{ e }}</p>{% endfor %}
   <div class="member-list" data-member-list>
     {% for f in extra %}{% include "people/_member_card.html" with f=f %}{% endfor %}
   </div>
-  <button type="button" class="btn btn-secondary" data-add-member>{% icon "plus" 16 %}Add member</button>
+  <button type="button" class="btn btn-secondary" data-add-member>{% icon "plus" 16 %}Add family member</button>
   <template data-member-template>{% include "people/_member_card.html" with f=extra.empty_form %}</template>
+  <div class="member-editor-backdrop" data-member-editor hidden>
+    <section class="member-editor" role="dialog" aria-modal="true" aria-labelledby="member-editor-title">
+      <header class="member-editor-head"><div><span class="section-kicker">HOUSEHOLD DETAILS</span><h3 id="member-editor-title">Add family member</h3><p>Enter the person's details below.</p></div><button type="button" class="btn btn-ghost btn-icon" data-member-cancel aria-label="Close">×</button></header>
+      <div class="member-editor-body" data-member-editor-body></div>
+      <footer class="member-editor-foot"><button type="button" class="btn btn-ghost" data-member-cancel>Cancel</button><button type="button" class="btn btn-primary" data-member-save>Save member</button></footer>
+    </section>
+  </div>
 </section>

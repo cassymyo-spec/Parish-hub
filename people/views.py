@@ -122,10 +122,8 @@ class FamilyResource(Resource):
         creating = obj is None
         queryset = Congregant.objects.none() if creating else obj.members.order_by("date_of_birth", "first_name")
         kwargs = {"queryset": queryset, "prefix": "members"}
-        if creating:
-            kwargs["initial"] = [{"relationship": Congregant.HEAD}]
         data = request.POST if request.method == "POST" else None
-        return member_formset(1 if creating else 0)(data, **kwargs)
+        return member_formset(0)(data, **kwargs)
 
     def save_extra(self, formset, family, request, parish):
         for form in formset.forms:

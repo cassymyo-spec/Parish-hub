@@ -3,6 +3,24 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var body = document.body;
   var modalRoot = function () { return $("#modal-root"); };
+  var loader = function () { return $("#page-loader"); };
+  var loaderDelay = null;
+  function showPageLoader() {
+    var node = loader();
+    if (!node) return;
+    window.clearTimeout(loaderDelay);
+    loaderDelay = window.setTimeout(function () {
+      node.classList.add("is-visible");
+      node.setAttribute("aria-hidden", "false");
+    }, 90);
+  }
+  function hidePageLoader() {
+    window.clearTimeout(loaderDelay);
+    var node = loader();
+    if (!node) return;
+    node.classList.remove("is-visible");
+    node.setAttribute("aria-hidden", "true");
+  }
 
   function toast(message, type) {
     var host = $("#toasts");
@@ -114,6 +132,87 @@
     });
   }
 
+  var activeMemberCard = null;
+  var activeMemberSnapshot = null;
+  var memberFieldsPlaceholder = null;
+
+  function memberFieldValues(fields) {
+    return $$('input, select, textarea', fields).map(function (field) {
+      return { name: field.name, type: field.type, value: field.value, checked: !!field.checked };
+    });
+  }
+  function restoreMemberValues(fields, values) {
+    values.forEach(function (saved) {
+      var field = $$('input, select, textarea', fields).find(function (item) { return item.name === saved.name && item.type === saved.type && (item.type !== 'radio' && item.type !== 'checkbox' || item.value === saved.value); });
+      if (!field) return;
+      if (field.type === 'checkbox' || field.type === 'radio') field.checked = saved.checked;
+      else field.value = saved.value;
+    });
+  }
+  function updateMemberSummary(card) {
+    var fields = $('[data-member-fields]', card);
+    if (!fields) return;
+    var first = $('input[name$="-first_name"]', fields), last = $('input[name$="-last_name"]', fields);
+    var relationship = $('input[name$="-relationship"]:checked', fields);
+    var gender = $('input[name$="-gender"]:checked', fields);
+    var name = [first && first.value.trim(), last && last.value.trim()].filter(Boolean).join(' ');
+    var roleLabels = { head: 'Head of family', spouse: 'Spouse', child: 'Child', relative: 'Relative' };
+    var genderLabels = { M: 'Male', F: 'Female' };
+    var meta = [relationship ? (roleLabels[relationship.value] || relationship.value) : '', gender ? (genderLabels[gender.value] || '') : ''].filter(Boolean).join(' · ');
+    var nameNode = $('[data-member-name]', card), metaNode = $('[data-member-meta]', card);
+    if (nameNode) nameNode.textContent = name || 'New family member';
+    if (metaNode) metaNode.textContent = meta || 'Details not entered yet';
+  }
+  function finishMemberEditor(save) {
+    if (!activeMemberCard) return;
+    var card = activeMemberCard, form = card.closest('form'), fields = $('[data-member-fields]', card);
+    var removeCard = false;
+    if (save) {
+      var first = $('input[name$="-first_name"]', fields);
+      if (!first || !first.value.trim()) {
+        toast('Enter the member’s first name before adding them.', 'error');
+        if (first) first.focus();
+        return;
+      }
+    } else {
+      restoreMemberValues(fields, activeMemberSnapshot || []);
+      removeCard = card.dataset.memberNew === 'true' && !($('input[name$="-first_name"]', fields).value || '').trim();
+    }
+    if (memberFieldsPlaceholder && memberFieldsPlaceholder.parentNode) {
+      memberFieldsPlaceholder.parentNode.insertBefore(fields, memberFieldsPlaceholder);
+      memberFieldsPlaceholder.remove();
+    }
+    fields.hidden = true;
+    if (!removeCard) updateMemberSummary(card);
+    var editor = form && $('[data-member-editor]', form);
+    if (editor) editor.hidden = true;
+    activeMemberCard = null;
+    activeMemberSnapshot = null;
+    memberFieldsPlaceholder = null;
+    if (removeCard) card.remove();
+    if (form) updateMemberCount(form);
+  }
+  function updateMemberCount(form) {
+    var count = $$('[data-member]', form).filter(function (card) { return !card.hidden && !($('input[name$="-DELETE"]', card) || {}).checked; }).length;
+    var node = $('[data-member-count]', form);
+    if (node) node.textContent = count + ' added';
+  }
+  function openMemberEditor(card) {
+    var form = card.closest('form'), fields = $('[data-member-fields]', card), editor = $('[data-member-editor]', form);
+    if (!fields || !editor) return;
+    if (activeMemberCard) finishMemberEditor(false);
+    activeMemberCard = card;
+    activeMemberSnapshot = memberFieldValues(fields);
+    memberFieldsPlaceholder = document.createComment('member-fields');
+    fields.parentNode.insertBefore(memberFieldsPlaceholder, fields);
+    fields.hidden = false;
+    $('[data-member-editor-body]', editor).appendChild(fields);
+    initPickers(fields);
+    editor.hidden = false;
+    var first = $('input[name$="-first_name"]', fields);
+    if (first) first.focus();
+  }
+
   function closeAddBox(form, radioName) {
     var chip = $("[data-clear='" + radioName + "']", form);
     if (!chip) return;
@@ -159,12 +258,17 @@
   body.addEventListener("toast", function (e) { toast(e.detail.message, e.detail.type); });
   body.addEventListener("closeModal", closeModal);
 
+  body.addEventListener("htmx:beforeRequest", showPageLoader);
+  body.addEventListener("htmx:afterRequest", hidePageLoader);
+  body.addEventListener("htmx:responseError", hidePageLoader);
+  body.addEventListener("htmx:sendError", hidePageLoader);
   body.addEventListener("htmx:afterSwap", function (e) {
     if (e.target && e.target.id === "modal-root") {
       syncClergy(e.target);
       initPickers(e.target);
       syncFill(e.target);
       syncSurname(e.target);
+      $$('[data-members-form]', e.target).forEach(function (form) { $$('[data-member]', form).forEach(updateMemberSummary); updateMemberCount(form); var invalidMember = $('[data-member-fields] .err', form); if (invalidMember) openMemberEditor(invalidMember.closest('[data-member]')); });
       var first = $("input:not([type=hidden]):not([type=checkbox]):not([disabled]), select:not([disabled])", e.target);
       if (first) first.focus();
     }
@@ -212,6 +316,13 @@
   });
   document.addEventListener("click", function (e) {
     var t = e.target;
+    var navigationLink = t.closest && t.closest("a[href]");
+    if (navigationLink && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey &&
+        (!navigationLink.target || navigationLink.target === "_self") && !navigationLink.hasAttribute("download")) {
+      var destination = navigationLink.getAttribute("href") || "";
+      if (destination && destination.charAt(0) !== "#" && !/^javascript:/i.test(destination) &&
+          navigationLink.getAttribute("aria-disabled") !== "true") showPageLoader();
+    }
     var pickerControl = t.closest && t.closest('[data-picker-control]');
     if (pickerControl) { openPicker(pickerControl.closest('[data-picker]')); return; }
     if (!t.closest || !t.closest('[data-picker]')) {
@@ -284,23 +395,30 @@
       var idx = parseInt(total.value, 10), holder = document.createElement("div");
       holder.innerHTML = tpl.innerHTML.replace(/__prefix__/g, idx).trim();
       var card = holder.firstElementChild;
+      card.dataset.memberNew = 'true';
       list.appendChild(card);
       total.value = idx + 1;
-      var taken = $$("[data-member]:not([hidden]) input[name$=-relationship]:checked", list).map(function (r) { return r.value; });
+      var taken = $$("[data-member] input[name$=-relationship]:checked", list).map(function (r) { return r.value; });
       var pick = taken.indexOf("head") < 0 ? "head" : taken.indexOf("spouse") < 0 ? "spouse" : "child";
       var radio = $("input[name$=-relationship][value=" + pick + "]", card);
       if (radio) radio.checked = true;
       syncSurname(mf);
-      var nameInput = $("input[type=text]", card);
-      if (nameInput) nameInput.focus();
+      openMemberEditor(card);
       return;
     }
 
+    var editMember = t.closest("[data-member-edit]");
+    if (editMember) { openMemberEditor(editMember.closest('[data-member]')); return; }
+    var saveMember = t.closest("[data-member-save]");
+    if (saveMember) { finishMemberEditor(true); return; }
+    var cancelMember = t.closest("[data-member-cancel]");
+    if (cancelMember) { finishMemberEditor(false); return; }
     var removeMember = t.closest("[data-remove-member]");
     if (removeMember) {
-      var mc = removeMember.closest("[data-member]");
+      var mc = removeMember.closest("[data-member]"), memberForm = mc.closest('form');
       var mid = $("input[name$=-id]", mc), del = $("input[name$=-DELETE]", mc);
       if (mid && mid.value && del) { del.checked = true; mc.hidden = true; } else { mc.remove(); }
+      if (memberForm) updateMemberCount(memberForm);
       return;
     }
 
@@ -346,8 +464,27 @@
   });
 
   document.addEventListener("submit", function (e) {
-    if (e.target.matches("[data-logout]")) purgeCaches();
+    var form = e.target;
+    if (form.matches("[data-logout]")) purgeCaches();
+    if (form.matches('[data-members-form]') && activeMemberCard) {
+      e.preventDefault();
+      toast('Save or cancel the member currently being edited first.', 'info');
+      return;
+    }
+    if (!e.defaultPrevented) {
+      showPageLoader();
+      var submit = form.querySelector('button[type="submit"], input[type="submit"]');
+      if (submit) { submit.classList.add('is-submitting'); submit.setAttribute('aria-busy', 'true'); }
+    }
+  }, true);
+  body.addEventListener('htmx:afterRequest', function (e) {
+    var trigger = e.detail && e.detail.requestConfig && e.detail.requestConfig.elt;
+    var form = trigger && (trigger.matches && trigger.matches('form') ? trigger : trigger.closest && trigger.closest('form'));
+    var submit = form && form.querySelector('button[type="submit"], input[type="submit"]');
+    if (submit) { submit.classList.remove('is-submitting'); submit.removeAttribute('aria-busy'); }
   });
+  window.addEventListener("pageshow", hidePageLoader);
+  window.addEventListener("pagehide", hidePageLoader);
 
   window.addEventListener("online", function () { setConnection(); toast("Back online.", "success"); });
   window.addEventListener("offline", function () { setConnection(); toast("You are offline. Pages you opened before are still available.", "info"); });
@@ -361,6 +498,7 @@
   syncClergy(document);
   initPickers(document);
   syncFill(document);
+  $$('[data-members-form]').forEach(function (form) { $$('[data-member]', form).forEach(updateMemberSummary); updateMemberCount(form); });
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

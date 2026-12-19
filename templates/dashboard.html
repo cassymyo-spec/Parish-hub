@@ -91,6 +91,7 @@
 </section>
 {% endif %}
 
+<div class="dashboard-footer"><span>PARISH HUB</span><span>Care for the community. Clarity for the parish.</span></div>
 {% if recent %}
 <section class="surface-panel activity-panel">
   <div class="panel-heading activity-heading"><div><span class="section-kicker">THE LATEST</span><h2>Recent activity</h2><p>A running record of what’s been happening in your workspace.</p></div>{% if user|can:"logs.view" %}<a class="dash-text-link" href="{% url 'accounts:log_list' %}">View activity log {% icon "arrow-right" 14 %}</a>{% endif %}</div>
@@ -102,5 +103,4 @@
 </section>
 {% endif %}
 {% endif %}
-<div class="dashboard-footer"><span>PARISH HUB</span><span>Care for the community. Clarity for the parish.</span></div>
 {% endblock %}

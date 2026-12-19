@@ -1,19 +1,23 @@
 {% load ui %}
-<div class="member" data-member>
-  <div class="member-head">
-    <span class="member-title"></span>
+<article class="member" data-member>
+  {{ f.id }}<span hidden>{{ f.DELETE }}</span>
+  <div class="member-summary">
+    <span class="member-avatar">{% icon "user-round" 18 %}</span>
+    <div class="member-summary-copy"><strong data-member-name>New family member</strong><small data-member-meta>Details not entered yet</small></div>
+    <button type="button" class="btn btn-secondary btn-sm" data-member-edit>Edit</button>
     <button type="button" class="btn btn-ghost btn-icon" data-remove-member aria-label="Remove this member">{% icon "x" 16 %}</button>
   </div>
-  {{ f.id }}<span hidden>{{ f.DELETE }}</span>
-  {% if f.non_field_errors %}<p class="err">{{ f.non_field_errors.0 }}</p>{% endif %}
-  <div class="grid-2">
-    {% include "partials/field.html" with field=f.first_name %}
-    {% include "partials/field.html" with field=f.last_name %}
+  <div class="member-fields" data-member-fields hidden>
+    {% if f.non_field_errors %}<p class="err">{{ f.non_field_errors.0 }}</p>{% endif %}
+    <div class="grid-2">
+      {% include "partials/field.html" with field=f.first_name %}
+      {% include "partials/field.html" with field=f.last_name %}
+    </div>
+    <div class="grid-2">
+      {% include "partials/field.html" with field=f.date_of_birth %}
+      {% include "partials/field.html" with field=f.phone %}
+    </div>
+    {% include "partials/field.html" with field=f.gender %}
+    {% include "partials/field.html" with field=f.relationship %}
   </div>
-  <div class="grid-2">
-    {% include "partials/field.html" with field=f.date_of_birth %}
-    {% include "partials/field.html" with field=f.phone %}
-  </div>
-  {% include "partials/field.html" with field=f.gender %}
-  {% include "partials/field.html" with field=f.relationship %}
-</div>
+</article>
