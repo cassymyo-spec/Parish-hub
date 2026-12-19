@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Users · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Users</h1><p>Clergy and staff who can sign in to {% if parish %}{{ parish.name }}{% else %}the parish{% endif %}.</p></div>
+  {% if user|can:"users.create" %}
+  <button class="btn btn-primary" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add user</button>
+  {% endif %}
+</div>
+
+<form id="user-filters" class="card filters" hx-get="{% url 'accounts:user_list' %}" hx-target="#user-list" hx-trigger="input delay:300ms, change" hx-sync="this:replace" hx-push-url="false" onsubmit="return false">
+  <div class="search">
+    {% icon "search" 16 %}
+    <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="Search name, email or phone" autocomplete="off">
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Type">
+    <label><input type="radio" name="kind" value="all" {% if filters.kind != "clergy" and filters.kind != "lay" %}checked{% endif %}>All</label>
+    <label><input type="radio" name="kind" value="clergy" {% if filters.kind == "clergy" %}checked{% endif %}>Clergy</label>
+    <label><input type="radio" name="kind" value="lay" {% if filters.kind == "lay" %}checked{% endif %}>Non clergy</label>
+  </div>
+  <select class="select" name="role" aria-label="Role">
+    <option value="">All roles</option>
+    {% for r in roles %}<option value="{{ r.pk }}" {% if filters.role == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+  </select>
+  <select class="select" name="station" aria-label="Outstation">
+    <option value="">All outstations</option>
+    {% for s in stations %}<option value="{{ s.pk }}" {% if filters.station == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+  <select class="select" name="status" aria-label="Status">
+    <option value="">Any status</option>
+    <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+    <option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>Inactive</option>
+  </select>
+</form>
+
+<div id="user-list" hx-get="{% url 'accounts:user_list' %}" hx-trigger="refreshUsers from:body" hx-include="#user-filters" hx-target="#user-list">
+  {% include "users/_list.html" %}
+</div>
+{% endblock %}

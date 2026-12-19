@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Activity · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Activity</h1><p>Who changed what, and when.</p></div></div>
+<form id="log-filters" class="card filters" hx-get="{% url 'accounts:log_list' %}" hx-target="#log-list" hx-trigger="change" hx-push-url="false">
+  <select class="select" name="action" aria-label="Action">
+    <option value="">All actions</option>
+    {% for value, label in actions %}<option value="{{ value }}" {% if filters.action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</form>
+<div id="log-list">{% include "logs/_list.html" %}</div>
+{% endblock %}

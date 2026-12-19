@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block body %}
+<div class="auth">
+  <div>
+    <div class="auth-brand">
+      <div class="brand-mark">{% icon "church" 26 %}</div>
+      <h1>{% block heading %}Parish Hub{% endblock %}</h1>
+      <p>{% block sub %}{% endblock %}</p>
+    </div>
+    <div class="card auth-card">{% block card %}{% endblock %}</div>
+    {% block after %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

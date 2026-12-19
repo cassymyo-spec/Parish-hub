@@ -1,0 +1,21 @@
+{% extends "auth/base.html" %}
+{% block title %}Choose a new password · Parish Hub{% endblock %}
+{% block heading %}Choose a new password{% endblock %}
+{% block card %}
+{% if validlink %}
+<form class="form" method="post" novalidate data-password-rules>
+  {% csrf_token %}
+  {% include "partials/password_field.html" with field=form.new_password1 label="New password" %}
+  {% include "partials/password_field.html" with field=form.new_password2 label="Confirm new password" %}
+  {% include "partials/password_rules.html" %}
+  <button class="btn btn-primary btn-block" type="submit">Save password</button>
+</form>
+{% else %}
+<p class="center" style="margin:0 0 8px">This reset link has expired or was already used.</p>
+<p class="hint center" style="margin:0 0 16px">Links work once and for 24 hours. Copy the whole link from the email.</p>
+<a class="btn btn-primary btn-block" href="{% url 'accounts:password_forgot' %}">Request a new link</a>
+{% if user.is_authenticated %}
+<p class="hint center">You are signed in already. <a href="{% url 'accounts:password_change' %}">Change your password here</a>.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

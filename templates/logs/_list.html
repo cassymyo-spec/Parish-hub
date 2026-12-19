@@ -1,0 +1,16 @@
+<div class="card">
+  {% for log in page %}
+  <div class="activity">
+    <span class="avatar">{{ log.actor.initials|default:"?" }}</span>
+    <div class="what">
+      <div class="trunc"><b>{{ log.actor.full_name|default:"System" }}</b> {{ log.get_action_display|lower }} {{ log.target_label }}</div>
+      <div class="muted trunc">{{ log.target_type }}{% if log.detail %}, {{ log.detail }}{% endif %}</div>
+    </div>
+    <span class="when">{{ log.created_at|date:"j M Y, H:i" }}</span>
+  </div>
+  {% empty %}
+  <div class="empty"><b>No activity yet</b>Changes to users, roles and outstations appear here.</div>
+  {% endfor %}
+  {% url 'accounts:log_list' as pager_url %}
+  {% include "partials/pager.html" with pager_url=pager_url pager_target="#log-list" pager_form="#log-filters" %}
+</div>

@@ -1,0 +1,22 @@
+{% extends "auth/base.html" %}
+{% block title %}Sign in · Parish Hub{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block sub %}{% if parish_name %}{{ parish_name }}{% else %}Parish Hub{% endif %}{% endblock %}
+{% block card %}
+<form class="form" method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% include "partials/field.html" with field=form.username %}
+  {% include "partials/password_field.html" with field=form.password %}
+  <div class="login-row">
+    <label class="plain-check">{{ form.remember_me }}<span>{{ form.remember_me.label }}</span></label>
+    <a href="{% url 'accounts:password_forgot' %}">Forgot password?</a>
+  </div>
+  <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  <p class="notice offline-only">You are offline. Signing in needs a connection to your parish server.</p>
+</form>
+{% endblock %}
+{% block after %}
+<p class="hint center" style="margin-top:16px">First time here? Use the temporary password from your parish administrator. You will choose your own after signing in.</p>
+{% endblock %}

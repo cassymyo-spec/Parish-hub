@@ -1,0 +1,86 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body form sectioned" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" data-clergy-form novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+  <section class="form-section">
+    <h3>Details</h3>
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.first_name %}
+      {% include "partials/field.html" with field=form.last_name %}
+    </div>
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.email %}
+      {% include "partials/field.html" with field=form.phone %}
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h3>Role in the parish</h3>
+    <div class="seg seg-full" role="radiogroup" aria-label="Type">
+      <label><input type="radio" name="is_clergy" value="false" {% if not form.is_clergy.value %}checked{% endif %}>Non clergy</label>
+      <label><input type="radio" name="is_clergy" value="true" {% if form.is_clergy.value %}checked{% endif %}>Clergy</label>
+    </div>
+    <div data-when="clergy" {% if not form.is_clergy.value %}hidden{% endif %}>
+      <span class="label">Clergy title</span>
+      <div class="chips">
+        {% for opt in form.clergy_title %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
+      </div>
+      {% for error in form.clergy_title.errors %}<p class="err">{{ error }}</p>{% endfor %}
+    </div>
+    <div data-when="lay" {% if form.is_clergy.value %}hidden{% endif %}>
+      <label class="label" for="{{ form.position.id_for_label }}">Position</label>
+      {{ form.position }}
+      <div class="chips">
+        {% for s in form.position_suggestions %}<button type="button" class="chip-btn {% if form.position.value == s %}is-on{% endif %}" data-fill="#{{ form.position.id_for_label }}" data-value="{{ s }}">{{ s }}</button>{% endfor %}
+      </div>
+      {% for error in form.position.errors %}<p class="err">{{ error }}</p>{% endfor %}
+    </div>
+  </section>
+
+  <section class="form-section">
+    <h3>Access</h3>
+    <div class="field">
+      <span class="label">Role</span>
+      <div class="chips">
+        {% for opt in form.role %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
+        {% if form.can_create_role %}<button type="button" class="chip-btn chip-add {% if form.new_role_name.value %}is-on{% endif %}" data-new-role>{% icon "plus" 14 %}New role</button>{% endif %}
+      </div>
+      {% for error in form.role.errors %}<p class="err">{{ error }}</p>{% endfor %}
+      {% if form.can_create_role %}
+      <div id="new-role-box" class="inline-box" {% if not form.new_role_name.value and not form.new_role_name.errors and not form.new_role_from.errors %}hidden{% endif %}>
+        <div class="grid-2">
+          {% include "partials/field.html" with field=form.new_role_name %}
+          {% include "partials/field.html" with field=form.new_role_from %}
+        </div>
+        <p class="hint">The new role starts with the permissions of the role you pick. Fine tune it later on the Roles page.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <span class="label">Outstations</span>
+      {% if form.outstations.field.queryset %}
+      <div class="chips">
+        {% for opt in form.outstations %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
+      </div>
+      <p class="hint" style="margin-top:8px">Leave empty to give access to every outstation.</p>
+      {% else %}
+      <p class="hint">No outstations yet. Add them on the Parish page.</p>
+      {% endif %}
+      {% for error in form.outstations.errors %}<p class="err">{{ error }}</p>{% endfor %}
+    </div>
+
+    <label class="switch-row"><span><b>Active</b><small>Inactive users cannot sign in</small></span>{{ form.is_active }}</label>
+  </section>
+
+  {% if not person %}<p class="hint">A temporary password is generated when you save. The person changes it at first sign in.</p>{% endif %}
+  <div class="modal-foot sticky">
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">{% if person %}Save changes{% else %}Add user{% endif %}</button>
+  </div>
+</form>
+{% endblock %}

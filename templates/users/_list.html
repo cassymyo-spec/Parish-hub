@@ -1,0 +1,41 @@
+{% load ui %}
+<div class="stats">
+  <div class="card stat"><div class="l">Total users</div><div class="v">{{ stats.total }}</div></div>
+  <div class="card stat"><div class="l">Clergy</div><div class="v">{{ stats.clergy }}</div></div>
+  <div class="card stat"><div class="l">Non clergy</div><div class="v">{{ stats.lay }}</div></div>
+  <div class="card stat"><div class="l">Inactive</div><div class="v">{{ stats.inactive }}</div></div>
+</div>
+<div class="card">
+  {% if page.object_list %}
+  <div class="row head">
+    <div>Person</div><div>Type</div><div>Role</div><div>Outstations</div><div>Status</div><div></div>
+  </div>
+  {% for u in page %}
+  <div class="row" tabindex="0" hx-get="{% url 'accounts:user_detail' u.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
+    <div class="person">
+      <span class="avatar">{{ u.initials }}</span>
+      <div style="min-width:0"><b class="trunc">{{ u.full_name }}</b><small>{{ u.email }}</small></div>
+    </div>
+    <div class="cell-type hide-sm">
+      {% if u.is_clergy %}<span class="badge badge-blue">Clergy</span>{% else %}<span class="badge">Non clergy</span>{% endif %}
+      <span class="cell-sub trunc">{{ u.standing }}</span>
+    </div>
+    <div class="hide-sm trunc">{{ u.role.name|default:"No role" }}</div>
+    <div class="hide-sm trunc muted">{% for s in u.outstations.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}All outstations{% endfor %}</div>
+    <div>{% if u.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-red">Inactive</span>{% endif %}</div>
+    <div class="hide-sm">
+      {% if user|can:"users.edit" %}
+      <button class="btn btn-ghost btn-icon" type="button" aria-label="Edit {{ u.full_name }}" hx-get="{% url 'accounts:user_edit' u.pk %}" hx-target="#modal-root" hx-trigger="click consume">{% icon "pencil" 16 %}</button>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% url 'accounts:user_list' as pager_url %}
+  {% include "partials/pager.html" with pager_url=pager_url pager_target="#user-list" pager_form="#user-filters" %}
+  {% else %}
+  <div class="empty">
+    <b>No users found</b>
+    Try a different search or filter.
+  </div>
+  {% endif %}
+</div>

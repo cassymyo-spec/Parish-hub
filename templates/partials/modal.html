@@ -1,0 +1,9 @@
+{% load ui %}<div class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal {% block size %}{% endblock %}">
+    <div class="modal-head">
+      <h2>{% block title %}{% endblock %}</h2>
+      <button type="button" class="btn btn-ghost btn-icon" data-close aria-label="Close">{% icon "x" 18 %}</button>
+    </div>
+    {% block content %}{% endblock %}
+  </div>
+</div>

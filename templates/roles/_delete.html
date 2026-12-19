@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Delete role{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="confirm">
+    <div class="ic">{% icon "alert" 20 %}</div>
+    <div><b>Delete {{ role.name }}?</b><p>{% if role.user_count %}{{ role.user_count }} user{{ role.user_count|pluralize }} still {{ role.user_count|pluralize:"has,have" }} this role. Reassign them first.{% else %}No users have this role.{% endif %}</p></div>
+  </div>
+  <div class="modal-foot split">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-danger" type="button" hx-post="{% url 'accounts:role_delete' role.pk %}" hx-target="#modal-root" {% if role.user_count %}disabled{% endif %}>Delete role</button>
+  </div>
+</div>
+{% endblock %}

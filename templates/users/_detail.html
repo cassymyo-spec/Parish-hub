@@ -1,0 +1,43 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}User details{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="person" style="margin-bottom:16px">
+    <span class="avatar avatar-lg">{{ person.initials }}</span>
+    <div style="min-width:0">
+      <b style="font-size:16px">{{ person.full_name }}</b>
+      <div style="margin-top:6px">
+        {% if person.is_clergy %}<span class="badge badge-blue">{{ person.standing }}</span>{% else %}<span class="badge">{{ person.standing }}</span>{% endif %}
+        {% if person.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-red">Inactive</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <dl class="kv">
+    <dt>Email</dt><dd>{{ person.email }}</dd>
+    <dt>Phone</dt><dd>{{ person.phone|default:"Not provided" }}</dd>
+    <dt>Type</dt><dd>{% if person.is_clergy %}Clergy{% else %}Non clergy{% endif %}</dd>
+    <dt>Role</dt><dd>{{ person.role.name|default:"No role" }}</dd>
+    <dt>Outstations</dt><dd>{% for s in person.outstations.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}All outstations{% endfor %}</dd>
+    <dt>Last sign in</dt><dd>{% if person.last_login %}{{ person.last_login|date:"j M Y, H:i" }}{% else %}Never{% endif %}</dd>
+    <dt>Added</dt><dd>{{ person.date_joined|date:"j M Y" }}</dd>
+  </dl>
+  {% if person.must_change_password %}<p class="hint" style="margin-top:12px">Has a temporary password and must set a new one at next sign in.</p>{% endif %}
+  {% if manageable or deletable %}
+  <div class="actions-row">
+    {% if manageable %}
+    <button class="btn btn-secondary" hx-get="{% url 'accounts:user_edit' person.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>
+    {% if not is_self %}
+    <button class="btn btn-secondary" hx-get="{% url 'accounts:user_reset_password' person.pk %}" hx-target="#modal-root">{% icon "key" 16 %}Reset password</button>
+    <button class="btn btn-secondary" hx-post="{% url 'accounts:user_toggle_active' person.pk %}" hx-target="#modal-root">
+      {% if person.is_active %}{% icon "user-x" 16 %}Deactivate{% else %}{% icon "user-check" 16 %}Reactivate{% endif %}
+    </button>
+    {% endif %}
+    {% endif %}
+    {% if deletable and not is_self %}
+    <button class="btn btn-danger" hx-get="{% url 'accounts:user_delete' person.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

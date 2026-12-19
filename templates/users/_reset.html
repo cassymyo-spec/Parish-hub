@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Reset password{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <p style="margin:0 0 12px">Choose how {{ person.first_name }} gets back in.</p>
+  <button class="option" type="button" hx-post="{% url 'accounts:user_reset_password' person.pk %}" hx-vals='{"method": "temp"}' hx-target="#modal-root">
+    {% icon "key" 18 %}<div><b>Temporary password</b><span>Works without internet. Share it in person or by message.</span></div>
+  </button>
+  <button class="option" type="button" hx-post="{% url 'accounts:user_reset_password' person.pk %}" hx-vals='{"method": "email"}' hx-target="#modal-root">
+    {% icon "mail" 18 %}<div><b>Email reset link</b><span>Sends a link to {{ person.email }}. Needs internet.</span></div>
+  </button>
+  <div class="modal-foot"><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+</div>
+{% endblock %}

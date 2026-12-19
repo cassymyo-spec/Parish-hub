@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body form" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+  {% include "partials/field.html" with field=form.name %}
+  {% include "partials/field.html" with field=form.code %}
+  <div class="field"><label class="check-row">{{ form.is_active }}<span>Active</span></label></div>
+  <div class="modal-foot sticky">
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save outstation</button>
+  </div>
+</form>
+{% endblock %}

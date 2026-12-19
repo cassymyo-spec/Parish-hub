@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Dashboard · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Welcome, {{ user.first_name }}</h1>
+    <p>{% if current_parish %}{{ current_parish.name }}{% if current_parish.diocese %}, {{ current_parish.diocese }} diocese{% endif %}{% else %}Set up your parish to get started.{% endif %}</p>
+  </div>
+  {% if user|can:"users.create" %}
+  <button class="btn btn-primary" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add user</button>
+  {% endif %}
+</div>
+
+{% if not current_parish and user|can:"parish.edit" %}
+<div class="card empty">
+  <b>No parish yet</b>
+  Create your parish, then add its outstations and people.
+  <div><a class="btn btn-primary" href="{% url 'core:parish' %}">Set up parish</a></div>
+</div>
+{% else %}
+<div class="stats">
+  {% if stats %}
+  <div class="card stat"><div class="l">Users</div><div class="v">{{ stats.total }}</div></div>
+  <div class="card stat"><div class="l">Clergy</div><div class="v">{{ stats.clergy }}</div></div>
+  <div class="card stat"><div class="l">Non clergy</div><div class="v">{{ stats.lay }}</div></div>
+  {% endif %}
+  <div class="card stat"><div class="l">Outstations</div><div class="v">{{ outstation_count }}</div></div>
+</div>
+
+{% if recent %}
+<div class="card">
+  <div class="pad" style="padding-bottom:4px"><b>Recent activity</b></div>
+  {% for log in recent %}
+  <div class="activity">
+    <span class="avatar">{{ log.actor.initials|default:"?" }}</span>
+    <div class="what"><div class="trunc"><b>{{ log.actor.full_name|default:"System" }}</b> {{ log.get_action_display|lower }} {{ log.target_label }}</div><div class="muted trunc">{{ log.target_type }}{% if log.detail %}, {{ log.detail }}{% endif %}</div></div>
+    <span class="when">{{ log.created_at|date:"j M, H:i" }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

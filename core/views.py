@@ -1,0 +1,151 @@
+import json
+
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, render
+from django.templatetags.static import static
+from django.views.decorators.cache import never_cache
+
+from accounts.models import ActivityLog, User
+from accounts.permissions import forbidden, is_htmx, require, toast_header
+from accounts.services import current_parish, record, visible_users
+
+from .forms import OutstationForm, ParishForm
+from .models import Outstation, Parish
+
+
+def permission_denied(request, exception=None):
+    return render(request, "403.html", status=403)
+
+
+@login_required
+def dashboard(request):
+    user = request.user
+    ctx = {}
+    if user.can("users.view"):
+        ctx["stats"] = visible_users(user).aggregate(
+            total=Count("pk"),
+            clergy=Count("pk", filter=Q(is_clergy=True)),
+            lay=Count("pk", filter=Q(is_clergy=False)),
+            inactive=Count("pk", filter=Q(is_active=False)),
+        )
+    parish = current_parish(user)
+    ctx["outstation_count"] = parish.outstations.filter(is_active=True).count() if parish else 0
+    if user.can("logs.view"):
+        logs = ActivityLog.objects.select_related("actor")
+        if not user.is_superuser:
+            logs = logs.filter(parish=user.parish)
+        ctx["recent"] = logs[:6]
+    return render(request, "dashboard.html", ctx)
+
+
+def offline(request):
+    return render(request, "offline.html")
+
+
+@never_cache
+def service_worker(request):
+    body = render(request, "sw.js", {"precache": [static("css/app.css"), static("js/app.js"), static("js/htmx.min.js"), static("img/icon.svg")]}).content
+    return HttpResponse(body, content_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
+
+
+def manifest(request):
+    data = {
+        "name": "Parish Hub",
+        "short_name": "Parish Hub",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#ffffff",
+        "theme_color": "#1a56db",
+        "icons": [
+            {"src": static("img/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": static("img/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+        ],
+    }
+    return HttpResponse(json.dumps(data), content_type="application/manifest+json")
+
+
+def parish_for(request):
+    return current_parish(request.user)
+
+
+@require("parish.view")
+def parish_detail(request):
+    parish = parish_for(request)
+    stations = []
+    if parish:
+        stations = parish.outstations.annotate(user_count=Count("users")).order_by("name")
+    return render(request, "parish/detail.html", {"parish": parish, "stations": stations})
+
+
+@require("parish.edit")
+def parish_edit(request):
+    parish = parish_for(request)
+    if parish is None and not request.user.is_superuser:
+        return forbidden(request)
+    form = ParishForm(request.POST or None, instance=parish)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        if request.user.is_superuser and request.user.parish_id is None:
+            request.user.parish = saved
+            request.user.save(update_fields=["parish"])
+        record(request.user, "updated" if parish else "created", "Parish", saved.name, parish=saved)
+        return HttpResponse(
+            status=204,
+            headers={"HX-Trigger": toast_header("Parish saved.", closeModal={}, refreshParish={})},
+        )
+    title = "Edit parish" if parish else "Create parish"
+    return render(request, "parish/_parish_form.html", {"form": form, "title": title})
+
+
+@require("parish.create")
+def outstation_create(request):
+    parish = parish_for(request)
+    if parish is None:
+        return forbidden(request)
+    form = OutstationForm(request.POST or None, parish=parish, initial={"is_active": True})
+    if request.method == "POST" and form.is_valid():
+        station = form.save()
+        record(request.user, "created", "Outstation", station.name, parish=parish)
+        return HttpResponse(
+            status=204,
+            headers={"HX-Trigger": toast_header(f"{station.name} added.", closeModal={}, refreshParish={})},
+        )
+    return render(request, "parish/_station_form.html", {"form": form, "title": "Add outstation", "action": request.path})
+
+
+@require("parish.edit")
+def outstation_edit(request, pk):
+    parish = parish_for(request)
+    station = get_object_or_404(Outstation, pk=pk, parish=parish)
+    form = OutstationForm(request.POST or None, instance=station, parish=parish)
+    if request.method == "POST" and form.is_valid():
+        station = form.save()
+        record(request.user, "updated", "Outstation", station.name, parish=parish)
+        return HttpResponse(
+            status=204,
+            headers={"HX-Trigger": toast_header(f"{station.name} updated.", closeModal={}, refreshParish={})},
+        )
+    return render(request, "parish/_station_form.html", {"form": form, "title": "Edit outstation", "action": request.path})
+
+
+@require("parish.delete")
+def outstation_delete(request, pk):
+    parish = parish_for(request)
+    station = get_object_or_404(Outstation.objects.annotate(user_count=Count("users")), pk=pk, parish=parish)
+    if request.method == "POST":
+        if station.user_count:
+            return HttpResponse(
+                status=204,
+                headers={"HX-Trigger": toast_header(f"{station.user_count} user(s) are assigned here. Deactivate it instead.", "error")},
+            )
+        name = station.name
+        record(request.user, "deleted", "Outstation", name, parish=parish)
+        station.delete()
+        return HttpResponse(
+            status=204,
+            headers={"HX-Trigger": toast_header(f"{name} deleted.", closeModal={}, refreshParish={})},
+        )
+    return render(request, "parish/_station_delete.html", {"station": station})

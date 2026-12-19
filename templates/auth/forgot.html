@@ -1,0 +1,19 @@
+{% extends "auth/base.html" %}
+{% block title %}Reset password · Parish Hub{% endblock %}
+{% block heading %}Reset your password{% endblock %}
+{% block sub %}Enter your email and we will send a reset link.{% endblock %}
+{% block card %}
+<form class="form" method="post" novalidate>
+  {% csrf_token %}
+  {% include "partials/field.html" with field=form.email %}
+  <button class="btn btn-primary btn-block" type="submit">Send reset link</button>
+  <p class="notice offline-only">You are offline. The email link needs internet.</p>
+</form>
+{% endblock %}
+{% block after %}
+<div class="card pad" style="margin-top:12px">
+  <b style="font-size:13px">No email access?</b>
+  <p class="hint" style="margin:4px 0 0">Ask your parish administrator for a temporary password. It works without internet.</p>
+</div>
+<div class="auth-links"><a href="{% url 'accounts:login' %}">Back to sign in</a></div>
+{% endblock %}

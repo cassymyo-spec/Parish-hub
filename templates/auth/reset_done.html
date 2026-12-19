@@ -1,0 +1,7 @@
+{% extends "auth/base.html" %}
+{% block title %}Password updated · Parish Hub{% endblock %}
+{% block heading %}Password updated{% endblock %}
+{% block card %}
+<p class="center" style="margin:0 0 16px">You can now sign in with your new password.</p>
+<a class="btn btn-primary btn-block" href="{% url 'accounts:login' %}">Sign in</a>
+{% endblock %}

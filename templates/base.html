@@ -1,0 +1,62 @@
+{% load static ui %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Parish Hub{% endblock %}</title>
+<meta name="theme-color" content="#1a56db">
+<link rel="manifest" href="{% url 'core:manifest' %}">
+<link rel="icon" href="{% static 'img/icon.svg' %}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parish Hub">
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<script src="{% static 'js/htmx.min.js' %}" defer></script>
+<script src="{% static 'js/app.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% block body %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">{% icon "church" 20 %}</div>
+      <div class="brand-text">
+        <strong>Parish Hub</strong>
+        <span>{% if current_parish %}{{ current_parish.name }}{% else %}No parish yet{% endif %}</span>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main">
+      {% for item in nav_items %}
+        <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}">{% icon item.icon 18 %}<span>{{ item.label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      <div class="sync"><span class="dot"></span><span data-conn-label>Online</span></div>
+      <a class="me" href="{% url 'accounts:profile' %}">
+        <span class="avatar">{{ user.initials }}</span>
+        <span class="me-text"><b>{{ user.full_name }}</b><span>{% if user.is_superuser %}Superuser{% else %}{{ user.role.name|default:"No role" }}{% endif %}</span></span>
+      </a>
+      <form method="post" action="{% url 'accounts:logout' %}" data-logout>
+        {% csrf_token %}
+        <button class="btn btn-ghost signout" type="submit">{% icon "log-out" 18 %}Sign out</button>
+      </form>
+    </div>
+  </aside>
+  <div class="scrim" data-menu></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon" type="button" data-menu aria-label="Open menu">{% icon "menu" 20 %}</button>
+      <strong>Parish Hub</strong>
+      <span class="sync"><span class="dot"></span><span data-conn-label>Online</span></span>
+    </header>
+    <main class="page">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+<div id="modal-root"></div>
+<div class="toast-host" id="toasts" aria-live="polite"></div>
+{{ flash|json_script:"flash-data" }}
+</body>
+</html>

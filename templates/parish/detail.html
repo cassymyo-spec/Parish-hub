@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Parish · Parish Hub{% endblock %}
+{% block content %}
+<div id="parish-body" class="stack" hx-get="{% url 'core:parish' %}" hx-trigger="refreshParish from:body" hx-select="#parish-body" hx-target="#parish-body" hx-swap="outerHTML">
+  <div class="page-head" style="margin-bottom:0">
+    <div><h1>Parish</h1><p>Parish details and the outstations it serves.</p></div>
+    {% if user|can:"parish.edit" %}
+    <button class="btn btn-secondary" hx-get="{% url 'core:parish_edit' %}" hx-target="#modal-root">{% icon "pencil" 16 %}{% if parish %}Edit parish{% else %}Create parish{% endif %}</button>
+    {% endif %}
+  </div>
+
+  {% if parish %}
+  <div class="card pad">
+    <h2 style="margin:0 0 12px;font-size:17px;font-weight:600;letter-spacing:-0.01em">{{ parish.name }}</h2>
+    <dl class="kv">
+      <dt>Diocese</dt><dd>{{ parish.diocese|default:"Not provided" }}</dd>
+      <dt>Address</dt><dd>{{ parish.address|default:"Not provided" }}</dd>
+      <dt>Phone</dt><dd>{{ parish.phone|default:"Not provided" }}</dd>
+      <dt>Email</dt><dd>{{ parish.email|default:"Not provided" }}</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <div class="pad" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <b>Outstations</b>
+      {% if user|can:"parish.create" %}<button class="btn btn-primary btn-sm" hx-get="{% url 'core:outstation_create' %}" hx-target="#modal-root">{% icon "plus" 14 %}Add outstation</button>{% endif %}
+    </div>
+    {% for s in stations %}
+    <div class="row static" style="grid-template-columns:minmax(160px,2fr) minmax(100px,1fr) 90px auto">
+      <div class="person"><span class="avatar">{% icon "map-pin" 16 %}</span><div><b>{{ s.name }}</b>{% if s.code %}<small>{{ s.code }}</small>{% endif %}</div></div>
+      <div class="muted">{{ s.user_count }} user{{ s.user_count|pluralize }}</div>
+      <div>{% if s.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge">Inactive</span>{% endif %}</div>
+      <div style="display:flex;gap:4px">
+        {% if user|can:"parish.edit" %}<button class="btn btn-ghost btn-icon" aria-label="Edit {{ s.name }}" hx-get="{% url 'core:outstation_edit' s.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}</button>{% endif %}
+        {% if user|can:"parish.delete" %}<button class="btn btn-ghost btn-icon" aria-label="Delete {{ s.name }}" hx-get="{% url 'core:outstation_delete' s.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}</button>{% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="empty"><b>No outstations yet</b>Add the outstations this parish serves.</div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty"><b>No parish yet</b>Create the parish to start adding outstations and people.</div>
+  {% endif %}
+</div>
+{% endblock %}

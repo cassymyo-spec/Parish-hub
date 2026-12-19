@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}No access · Parish Hub{% endblock %}
+{% block content %}
+<div class="card empty" style="max-width:520px">
+  <b>You do not have access to this page</b>
+  Ask your parish administrator to update your role.
+  <div><a class="btn btn-primary" href="{% url 'core:dashboard' %}">Go to dashboard</a></div>
+</div>
+{% endblock %}

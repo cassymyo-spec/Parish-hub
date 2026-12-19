@@ -1,0 +1,11 @@
+{% extends "auth/base.html" %}
+{% block title %}Check your email · Parish Hub{% endblock %}
+{% block heading %}Check your email{% endblock %}
+{% block sub %}The link works for 24 hours.{% endblock %}
+{% block card %}
+<p class="center" style="margin:0 0 16px">If an account exists for that address, a reset link is on its way. Check your spam folder if it does not arrive in a few minutes.</p>
+<a class="btn btn-primary btn-block" href="{% url 'accounts:login' %}">Back to sign in</a>
+{% endblock %}
+{% block after %}
+<div class="auth-links"><a href="{% url 'accounts:password_forgot' %}">Use a different email</a></div>
+{% endblock %}

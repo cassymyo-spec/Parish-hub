@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Delete user{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="confirm">
+    <div class="ic">{% icon "alert" 20 %}</div>
+    <div><b>Delete {{ person.full_name }}?</b><p>This removes the account permanently. To keep the record, deactivate the user instead.</p></div>
+  </div>
+  <div class="modal-foot split">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-danger" type="button" hx-post="{% url 'accounts:user_delete' person.pk %}" hx-target="#modal-root">Delete user</button>
+  </div>
+</div>
+{% endblock %}

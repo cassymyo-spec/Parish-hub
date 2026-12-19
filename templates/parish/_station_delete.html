@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Delete outstation{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="confirm">
+    <div class="ic">{% icon "alert" 20 %}</div>
+    <div><b>Delete {{ station.name }}?</b><p>{% if station.user_count %}{{ station.user_count }} user{{ station.user_count|pluralize }} {{ station.user_count|pluralize:"is,are" }} assigned here. Mark it inactive instead.{% else %}This removes the outstation.{% endif %}</p></div>
+  </div>
+  <div class="modal-foot split">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-danger" type="button" hx-post="{% url 'core:outstation_delete' station.pk %}" hx-target="#modal-root" {% if station.user_count %}disabled{% endif %}>Delete outstation</button>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Roles · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Roles</h1><p>Control what each person can view, create, edit and delete.</p></div>
+  {% if user|can:"roles.create" %}
+  <button class="btn btn-primary" hx-get="{% url 'accounts:role_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}New role</button>
+  {% endif %}
+</div>
+<div id="role-cards" class="cards" hx-get="{% url 'accounts:role_list' %}" hx-trigger="refreshRoles from:body" hx-select="#role-cards" hx-target="#role-cards" hx-swap="outerHTML">
+  {% for role in roles %}
+  <div class="card role-card">
+    <div>
+      <h3>{{ role.name }}</h3>
+      <p>{{ role.description|default:"No description." }}</p>
+    </div>
+    <div class="meta">
+      <span class="badge">{{ role.user_count }} user{{ role.user_count|pluralize }}</span>
+      <span class="badge badge-blue">{% if role.grants_all %}Full access{% else %}{{ role.codes|length }} permission{{ role.codes|length|pluralize }}{% endif %}</span>
+      {% if role.is_system %}<span class="badge">{% icon "lock" 12 %}&nbsp;System</span>{% endif %}
+    </div>
+    <div class="actions">
+      {% if user|can:"roles.edit" %}<button class="btn btn-secondary btn-sm" hx-get="{% url 'accounts:role_edit' role.pk %}" hx-target="#modal-root">{% icon "pencil" 14 %}{% if role.grants_all %}View{% else %}Edit{% endif %}</button>{% endif %}
+      {% if user|can:"roles.delete" and not role.is_system %}<button class="btn btn-danger btn-sm" hx-get="{% url 'accounts:role_delete' role.pk %}" hx-target="#modal-root">{% icon "trash" 14 %}Delete</button>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

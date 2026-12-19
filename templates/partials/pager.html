@@ -1,0 +1,9 @@
+{% load ui %}{% if page.paginator.num_pages > 1 %}
+<div class="pager">
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  <div class="btns">
+    {% if page.has_previous %}<button class="btn btn-secondary btn-sm" type="button" hx-get="{{ pager_url }}?page={{ page.previous_page_number }}" hx-target="{{ pager_target }}" hx-include="{{ pager_form }}">{% icon "chevron-left" 16 %}Previous</button>{% endif %}
+    {% if page.has_next %}<button class="btn btn-secondary btn-sm" type="button" hx-get="{{ pager_url }}?page={{ page.next_page_number }}" hx-target="{{ pager_target }}" hx-include="{{ pager_form }}">Next{% icon "chevron-right" 16 %}</button>{% endif %}
+  </div>
+</div>
+{% endif %}

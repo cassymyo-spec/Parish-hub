@@ -1,0 +1,38 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block size %}modal-lg{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body form" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+  <div class="grid-2">
+    {% include "partials/field.html" with field=form.name %}
+    {% include "partials/field.html" with field=form.description %}
+  </div>
+  <div class="field">
+    <span class="label">Permissions</span>
+    {% if locked %}<p class="hint" style="margin:0 0 8px">Parish Admin always has full access.</p>{% endif %}
+    <div class="scroll-x">
+      <table class="matrix">
+        <thead><tr><th>Area</th>{% for op in matrix.0.cells %}<th>{{ op.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in matrix %}
+          <tr>
+            <td {% if not locked %}data-row-toggle{% endif %}>{{ row.label }}</td>
+            {% for cell in row.cells %}
+            <td>{% if cell.present %}<input type="checkbox" name="perm" value="{{ cell.code }}" aria-label="{{ row.label }} {{ cell.label|lower }}" {% if cell.checked %}checked{% endif %} {% if locked %}disabled{% endif %}>{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% for error in form.perm.errors %}<p class="err">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="modal-foot sticky">
+    <button type="button" class="btn btn-ghost" data-close>{% if locked %}Close{% else %}Cancel{% endif %}</button>
+    {% if not locked %}<button type="submit" class="btn btn-primary">{% if role %}Save changes{% else %}Create role{% endif %}</button>{% endif %}
+  </div>
+</form>
+{% endblock %}
