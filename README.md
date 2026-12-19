@@ -18,4 +18,7 @@ Production
   Set DEBUG=0, SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS and the EMAIL_* variables.
   Set POSTGRES_DB (and POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST) to use PostgreSQL.
   Run collectstatic. WhiteNoise serves static files.
-# Parish-hub
+
+Layout
+  Users is one section with two tabs: Users and Roles (roles live at /users/roles/).
+  Dark mode toggle is in the sidebar footer; the choice is remembered per browser.

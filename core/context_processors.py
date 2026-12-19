@@ -5,7 +5,6 @@ from django.urls import reverse
 NAV = [
     ("core:dashboard", "Dashboard", "layout-dashboard", None),
     ("accounts:user_list", "Users", "users", "users.view"),
-    ("accounts:role_list", "Roles", "shield-check", "roles.view"),
     ("core:parish", "Parish", "church", "parish.view"),
     ("accounts:log_list", "Activity", "history", "logs.view"),
 ]
@@ -26,6 +25,8 @@ def shell(request):
             continue
         prefix = name.split("_")[0]
         active = current == name or (name != "core:dashboard" and section == prefix)
+        if name == "accounts:user_list" and section == "accounts:role":
+            active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})
     flash = [{"message": str(m.message), "type": m.level_tag or "info"} for m in get_messages(request)]
     return {"nav_items": items, "current_parish": current_parish(user), "flash": flash}

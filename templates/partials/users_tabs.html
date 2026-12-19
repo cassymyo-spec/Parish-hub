@@ -1,0 +1,5 @@
+{% load ui %}
+<nav class="tabs" aria-label="Users section">
+  {% if user|can:"users.view" %}<a href="{% url 'accounts:user_list' %}" class="{% if active == 'users' %}on{% endif %}" {% if active == 'users' %}aria-current="page"{% endif %}>{% icon "users" 16 %}Users<span class="count">{{ user_total }}</span></a>{% endif %}
+  {% if user|can:"roles.view" %}<a href="{% url 'accounts:role_list' %}" class="{% if active == 'roles' %}on{% endif %}" {% if active == 'roles' %}aria-current="page"{% endif %}>{% icon "shield-check" 16 %}Roles<span class="count">{{ role_total }}</span></a>{% endif %}
+</nav>

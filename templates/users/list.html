@@ -8,6 +8,7 @@
   <button class="btn btn-primary" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add user</button>
   {% endif %}
 </div>
+{% users_tabs "users" %}
 
 <form id="user-filters" class="card filters" hx-get="{% url 'accounts:user_list' %}" hx-target="#user-list" hx-trigger="input delay:300ms, change" hx-sync="this:replace" hx-push-url="false" onsubmit="return false">
   <div class="search">

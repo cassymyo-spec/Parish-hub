@@ -561,3 +561,36 @@ class ParishTests(Base):
         self.assertContains(response, "/offline/")
         self.assertEqual(self.client.get("/manifest.webmanifest").status_code, 200)
         self.assertEqual(self.client.get("/offline/").status_code, 200)
+
+
+class RolesUnderUsersTests(Base):
+    def test_roles_live_under_users_url(self):
+        self.assertEqual(reverse("accounts:role_list"), "/users/roles/")
+        self.assertTrue(reverse("accounts:role_create").startswith("/users/roles/"))
+
+    def test_sidebar_has_users_but_no_roles_entry(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("accounts:role_list")).content.decode()
+        sidebar = html.split('<nav class="nav"')[1].split("</nav>")[0]
+        self.assertIn(">Users<", sidebar)
+        self.assertNotIn(">Roles<", sidebar)
+        self.assertIn('class="active"', sidebar.split(">Users<")[0].rsplit("<a", 1)[1])
+
+    def test_tabs_show_on_both_pages(self):
+        self.login(self.admin)
+        for name in ("accounts:user_list", "accounts:role_list"):
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn('class="tabs"', html)
+            self.assertIn(reverse("accounts:role_list"), html)
+
+    def test_roles_tab_hidden_without_roles_view(self):
+        self.login(self.secretary)
+        html = self.client.get(reverse("accounts:user_list")).content.decode()
+        tabs = html.split('<nav class="tabs"')[1].split("</nav>")[0]
+        self.assertIn("Users", tabs)
+        self.assertNotIn("Roles", tabs)
+        self.assertEqual(self.client.get(reverse("accounts:role_list")).status_code, 403)
+
+    def test_user_detail_uuid_route_still_resolves(self):
+        self.login(self.admin)
+        self.assertEqual(self.client.get(reverse("accounts:user_detail", args=[self.secretary.pk]), **HX).status_code, 200)

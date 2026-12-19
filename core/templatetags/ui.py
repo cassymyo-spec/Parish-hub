@@ -29,6 +29,8 @@ ICONS = {
     "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     "user-x": '<path d="M2 21a8 8 0 0 1 11.873-7"/><circle cx="10" cy="8" r="5"/><path d="m17 17 5 5"/><path d="m22 17-5 5"/>',
     "user-check": '<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     "lock": '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 }
 
@@ -47,3 +49,17 @@ def icon(name, size=18):
 @register.filter
 def can(user, code):
     return bool(user and user.is_authenticated and user.can(code))
+
+
+@register.inclusion_tag("partials/users_tabs.html", takes_context=True)
+def users_tabs(context, active):
+    from accounts.models import Role
+    from accounts.services import visible_users
+
+    user = context["request"].user
+    return {
+        "active": active,
+        "user": user,
+        "user_total": visible_users(user).count() if user.can("users.view") else 0,
+        "role_total": Role.objects.count() if user.can("roles.view") else 0,
+    }

@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Roles · Parish Hub{% endblock %}
+{% block title %}Roles · Users · Parish Hub{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Roles</h1><p>Control what each person can view, create, edit and delete.</p></div>
+  <div><h1>Users</h1><p>Roles decide what each person can view, create, edit and delete.</p></div>
   {% if user|can:"roles.create" %}
   <button class="btn btn-primary" hx-get="{% url 'accounts:role_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}New role</button>
   {% endif %}
 </div>
+{% users_tabs "roles" %}
 <div id="role-cards" class="cards" hx-get="{% url 'accounts:role_list' %}" hx-trigger="refreshRoles from:body" hx-select="#role-cards" hx-target="#role-cards" hx-swap="outerHTML">
   {% for role in roles %}
   <div class="card role-card">

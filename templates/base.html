@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Parish Hub">
+<script>try{var t=localStorage.getItem("ph-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
 <script src="{% static 'js/htmx.min.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}" defer></script>
@@ -31,7 +32,10 @@
       {% endfor %}
     </nav>
     <div class="side-foot">
-      <div class="sync"><span class="dot"></span><span data-conn-label>Online</span></div>
+      <div class="foot-row">
+        <div class="sync"><span class="dot"></span><span data-conn-label>Online</span></div>
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><span class="t-moon">{% icon "moon" 16 %}</span><span class="t-sun">{% icon "sun" 16 %}</span></button>
+      </div>
       <a class="me" href="{% url 'accounts:profile' %}">
         <span class="avatar">{{ user.initials }}</span>
         <span class="me-text"><b>{{ user.full_name }}</b><span>{% if user.is_superuser %}Superuser{% else %}{{ user.role.name|default:"No role" }}{% endif %}</span></span>

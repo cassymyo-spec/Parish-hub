@@ -213,4 +213,11 @@
       navigator.serviceWorker.register("/sw.js").catch(function () {});
     });
   }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-theme-toggle]");
+    if (!btn) return;
+    var dark = document.documentElement.classList.toggle("dark");
+    try { localStorage.setItem("ph-theme", dark ? "dark" : "light"); } catch (err) {}
+  });
 })();
