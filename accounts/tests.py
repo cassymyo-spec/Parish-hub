@@ -618,32 +618,34 @@ class EmailSettingsTests(Base):
     def test_secretary_cannot_open_settings(self):
         self.login(self.secretary)
         self.assertEqual(self.client.get(reverse("core:settings")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("core:settings_email_edit"), self.form()).status_code, 403)
 
     def test_admin_saves_settings_with_encrypted_password(self):
         from core.models import EmailSettings
 
         self.login(self.admin)
-        response = self.client.post(reverse("core:settings"), self.form())
-        self.assertRedirects(response, reverse("core:settings"))
+        response = self.client.post(reverse("core:settings_email_edit"), self.form(), **HX)
+        self.assertEqual(response.status_code, 204)
+        self.assertIn("refreshSettings", self.events(response))
         conf = EmailSettings.load()
         self.assertEqual(conf.host, "smtp.example.org")
         self.assertNotIn("s3cret-pass", conf.password_encrypted)
         self.assertEqual(conf.password, "s3cret-pass")
-        self.assertNotContains(self.client.get(reverse("core:settings")), "s3cret-pass")
+        self.assertNotContains(self.client.get(reverse("core:settings_email_edit")), "s3cret-pass")
 
     def test_blank_password_keeps_saved_one(self):
         from core.models import EmailSettings
 
         self.login(self.admin)
-        self.client.post(reverse("core:settings"), self.form())
-        self.client.post(reverse("core:settings"), self.form(password="", port=587, security="tls"))
+        self.client.post(reverse("core:settings_email_edit"), self.form())
+        self.client.post(reverse("core:settings_email_edit"), self.form(password="", port=587, security="tls"), **HX)
         conf = EmailSettings.load()
         self.assertEqual(conf.password, "s3cret-pass")
         self.assertEqual(conf.security, "tls")
 
     def test_sender_required_when_host_set(self):
         self.login(self.admin)
-        response = self.client.post(reverse("core:settings"), self.form(from_email=""))
+        response = self.client.post(reverse("core:settings_email_edit"), self.form(from_email=""), **HX)
         self.assertContains(response, "Enter the address emails are sent from.")
 
     def test_backend_uses_saved_settings(self):

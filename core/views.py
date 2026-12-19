@@ -230,17 +230,24 @@ def outstation_delete(request, pk):
 
 @require("settings.view")
 def settings_page(request):
+    return render(request, "settings/index.html", {"conf": EmailSettings.load(), "can_edit": request.user.can("settings.edit")})
+
+
+@require("settings.edit")
+def settings_email_edit(request):
     conf = EmailSettings.load()
     form = EmailSettingsForm(request.POST or None, instance=conf)
-    if request.method == "POST":
-        if not request.user.can("settings.edit"):
-            return forbidden(request)
-        if form.is_valid():
-            form.save()
-            record(request.user, "updated", "Settings", "Email settings")
-            messages.success(request, "Email settings saved.")
-            return redirect("core:settings")
-    return render(request, "settings/index.html", {"form": form, "conf": conf, "can_edit": request.user.can("settings.edit")})
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        record(request.user, "updated", "Settings", "Email settings")
+        if is_htmx(request):
+            return HttpResponse(
+                status=204,
+                headers={"HX-Trigger": toast_header("Email settings saved.", refreshSettings={}, closeModal={})},
+            )
+        messages.success(request, "Email settings saved.")
+        return redirect("core:settings")
+    return render(request, "settings/_email_form.html", {"form": form, "conf": conf})
 
 
 @require("settings.edit")

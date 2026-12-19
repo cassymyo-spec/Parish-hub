@@ -1,0 +1,27 @@
+{% extends "partials/modal.html" %}
+{% block title %}Email settings{% endblock %}
+{% block content %}
+<form class="modal-body form" method="post" action="{% url 'core:settings_email_edit' %}" hx-post="{% url 'core:settings_email_edit' %}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+  {% include "partials/field.html" with field=form.host %}
+  <div class="grid-2">
+    {% include "partials/field.html" with field=form.security %}
+    {% include "partials/field.html" with field=form.port %}
+  </div>
+  {% include "partials/field.html" with field=form.username %}
+  <div class="field">
+    <label class="label" for="{{ form.password.id_for_label }}">Password</label>
+    <div class="pass">{{ form.password }}<button type="button" data-toggle-pass aria-label="Show or hide password">Show</button></div>
+    {% if conf.password_encrypted %}<div class="help">A password is saved. Leave blank to keep it.</div>{% endif %}
+  </div>
+  <div class="grid-2">
+    {% include "partials/field.html" with field=form.from_name %}
+    {% include "partials/field.html" with field=form.from_email %}
+  </div>
+  <div class="modal-foot sticky">
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+{% endblock %}

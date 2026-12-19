@@ -12,6 +12,7 @@ urlpatterns = [
     path("parish/outstations/<uuid:pk>/edit/", views.outstation_edit, name="outstation_edit"),
     path("parish/outstations/<uuid:pk>/delete/", views.outstation_delete, name="outstation_delete"),
     path("settings/", views.settings_page, name="settings"),
+    path("settings/email/", views.settings_email_edit, name="settings_email_edit"),
     path("settings/email/test/", views.settings_test_email, name="settings_test_email"),
     path("offline/", views.offline, name="offline"),
     path("sw.js", views.service_worker, name="sw"),

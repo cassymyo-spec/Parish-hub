@@ -533,4 +533,11 @@
     var dark = document.documentElement.classList.toggle("dark");
     try { localStorage.setItem("ph-theme", dark ? "dark" : "light"); } catch (err) {}
   });
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (!sel.matches || !sel.matches('select[name="security"]')) return;
+    var port = sel.form && sel.form.elements.port;
+    var defaults = { tls: "587", ssl: "465", none: "25" };
+    if (port && Object.keys(defaults).some(function (k) { return defaults[k] === port.value; })) port.value = defaults[sel.value];
+  });
 })();
