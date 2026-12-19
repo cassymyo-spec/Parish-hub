@@ -5,7 +5,7 @@
 <section class="dash-intro">
   <div class="dash-intro-copy">
     <div class="eyebrow"><span class="eyebrow-line"></span> PARISH OVERVIEW <span class="eyebrow-date">{% now "l, j F Y" %}</span></div>
-    <h1>Good day, {{ user.first_name|default:user.username }}<span class="greeting-dot">.</span></h1>
+    <h1>Good day, {{ user.first_name|default:"there" }}<span class="greeting-dot">.</span></h1>
     <p>{% if current_parish %}Here’s what’s happening across <strong>{{ current_parish.name }}</strong>.{% else %}Your parish workspace, ready to be set up.{% endif %}</p>
   </div>
   <div class="dash-intro-actions">
