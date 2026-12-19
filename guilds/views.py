@@ -21,7 +21,7 @@ def guild_list(request):
     qs = Guild.objects.filter(parish=parish).annotate(active_members=Count("memberships", filter=Q(memberships__status="active")))
     q = request.GET.get("q", "").strip()
     age = request.GET.get("age", "")
-    if q: qs = qs.filter(Q(name__icontains=q) | Q(patron__icontains=q) | Q(leader__icontains=q))
+    if q: qs = qs.filter(Q(name__icontains=q) | Q(leader__icontains=q))
     if age: qs = qs.filter(age_group=age)
     return render(request, "guilds/list.html", {"guilds": qs, "q": q, "age": age, "age_groups": Guild.AGE_GROUPS})
 

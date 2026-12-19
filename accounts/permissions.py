@@ -13,7 +13,7 @@ MODULES = [
     ("sacraments", "Sacraments"),
     ("certificates", "Certificates"),
     ("finance", "Finance"),
-    ("guilds", "Guilds and sodalities"),
+    ("guilds", "Guilds"),
     ("reports", "Reports"),
     ("logs", "Activity log"),
 ]

@@ -1,1 +1,17 @@
-{% extends "base.html" %}{% block title %}{{ heading }} · Parish Hub{% endblock %}{% block content %}<div class="page-head"><div><p class="eyebrow">GUILDS &amp; SODALITIES</p><h1>{{ heading }}</h1><p class="muted">Create a guild profile for this parish.</p></div><a class="btn btn-ghost" href="{% if guild %}{% url 'guilds:detail' guild.pk %}{% else %}{% url 'guilds:list' %}{% endif %}">Cancel</a></div><div class="card form-card"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Save guild</button></form></div>{% endblock %}
+{% extends "base.html" %}{% block title %}{{ heading }} · Parish Hub{% endblock %}{% block content %}
+<div class="page-head"><div><p class="eyebrow">GUILDS</p><h1>{{ heading }}</h1><p class="muted">A simple profile for your parish guild.</p></div><a class="btn btn-ghost" href="{% if guild %}{% url 'guilds:detail' guild.pk %}{% else %}{% url 'guilds:list' %}{% endif %}">Cancel</a></div>
+<div class="card form-card"><form method="post" class="guild-form">{% csrf_token %}
+<div class="guild-form-grid">
+<div class="guild-field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+<div class="guild-field">{{ form.age_group.label_tag }}{{ form.age_group }}{{ form.age_group.errors }}</div>
+<div class="guild-field">{{ form.leader.label_tag }}{{ form.leader }}{{ form.leader.errors }}</div>
+<div class="guild-field">{{ form.meeting_day.label_tag }}{{ form.meeting_day }}{{ form.meeting_day.errors }}</div>
+<div class="guild-field guild-advisor-field" id="advisor-field" hidden>{{ form.advisors.label_tag }}<input class="input" id="advisor-search" type="search" placeholder="Search congregants…" autocomplete="off">{{ form.advisors }}<small class="muted">Youth guilds only. Select multiple advisors.</small>{{ form.advisors.errors }}</div>
+<div class="guild-field guild-description">{{ form.description.label_tag }}{{ form.description }}{{ form.description.errors }}</div>
+<div class="guild-field guild-active">{{ form.is_active }} {{ form.is_active.label_tag }}</div>
+</div>
+<button class="btn btn-primary" type="submit">Save guild</button></form></div>
+<style>.guild-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}.guild-field{min-width:0}.guild-field label{display:block;font-weight:600;margin-bottom:6px}.guild-field input:not([type=checkbox]),.guild-field select,.guild-field textarea{width:100%}.guild-description{grid-column:1/-1}.guild-active{display:flex;align-items:center;gap:8px}.guild-active label{margin:0}.guild-advisor-field select{min-height:100px;margin-top:8px}.guild-form button[type=submit]{margin-top:16px}@media(max-width:640px){.guild-form-grid{grid-template-columns:1fr}.guild-description{grid-column:auto}}</style>
+<script>
+(()=>{const age=document.getElementById('id_age_group'),wrap=document.getElementById('advisor-field'),search=document.getElementById('advisor-search'),select=document.getElementById('id_advisors');if(!age||!wrap||!select)return;const toggle=()=>{wrap.hidden=age.value!=='youth'};age.addEventListener('change',toggle);toggle();if(search){search.addEventListener('input',()=>{const q=search.value.toLowerCase();Array.from(select.options).forEach(o=>{o.hidden=!!q&&!o.text.toLowerCase().includes(q)})})}})();
+</script>{% endblock %}

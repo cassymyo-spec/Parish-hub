@@ -6,16 +6,39 @@ from people.models import Congregant
 from .models import Guild, GuildMembership
 
 class GuildForm(ScopedForm):
+    advisors = forms.ModelMultipleChoiceField(
+        queryset=Congregant.objects.none(), required=False,
+        widget=forms.SelectMultiple(attrs={"class": "input guild-advisors", "data-searchable": "true", "size": 1}),
+        help_text="For youth guilds only. Select one or more congregants.",
+    )
+
     class Meta:
         model = Guild
-        fields = ["name", "age_group", "patron", "leader", "meeting_day", "description", "is_active"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+        fields = ["name", "age_group", "leader", "meeting_day", "advisors", "description", "is_active"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["advisors"].queryset = Congregant.objects.filter(parish=self.parish, status="active").order_by("first_name", "last_name")
+        self.fields["advisors"].label = "Advisors"
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         if Guild.objects.filter(parish=self.parish, name__iexact=name).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("A guild with this name already exists in this parish.")
         return name
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("age_group") != "youth":
+            cleaned["advisors"] = Congregant.objects.none()
+        return cleaned
+
+    def save(self, commit=True):
+        obj = super().save(commit=commit)
+        if commit:
+            obj.advisors.set(self.cleaned_data.get("advisors", []))
+        return obj
 
 class AddMemberForm(ScopedForm):
     congregant = forms.ModelChoiceField(queryset=Congregant.objects.none(), label="Congregant")

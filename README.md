@@ -39,7 +39,7 @@ Family form
   Adding or editing a family also adds and edits its members (each is a congregant). Sections can be picked or typed in place.
 
 
-## Church Finance
+## Finance
 
 The `finance` app adds a parish-scoped finance workspace with:
 - Finance dashboard and date-range summaries.
@@ -60,3 +60,9 @@ python manage.py migrate
 Users need the `finance.view`, `finance.create`, and `finance.edit` permissions as appropriate. The default Treasurer role receives finance access through `accounts.permissions.DEFAULT_ROLES`. Create at least one cash/bank account and income/expense categories before entering transactions.
 
 Accounting note: each cashbook is a receipts-and-payments book for a selected account or all accounts. The opening balance is carried from the account's opening balance and posted prior transactions; the closing balance is automatically carried forward. Draft and void entries do not affect balances.
+
+## Future roadmap: Guild finance integration
+
+A planned enhancement is to connect Guilds & Congregants with the Finance module. In a future release, each guild will be able to maintain its own financial records, including contributions, income, expenses and guild-level reports. The parish treasurer will also be able to view consolidated financial information across all guilds from the parish finance workspace.
+
+This is a future capability and is not part of the current guild or Finance implementation.

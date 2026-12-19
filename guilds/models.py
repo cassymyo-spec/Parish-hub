@@ -12,7 +12,7 @@ class Guild(SyncModel):
     ]
     parish = models.ForeignKey(Parish, on_delete=models.CASCADE, related_name="guilds")
     name = models.CharField(max_length=120)
-    patron = models.CharField(max_length=120, blank=True)
+    advisors = models.ManyToManyField(Congregant, blank=True, related_name="advised_guilds")
     age_group = models.CharField(max_length=20, choices=AGE_GROUPS, default="mixed")
     description = models.TextField(blank=True)
     leader = models.CharField(max_length=120, blank=True)
