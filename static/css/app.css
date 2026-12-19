@@ -509,3 +509,19 @@ h1,h2,h3,h4,.page-head h1,.dash-intro h1,.section-heading h2,.panel-heading h2,.
 .dark .fin-chart-panel,.dark .appearance-settings{border-color:#2a3949}.dark .fin-category-track{background:#263444}
 @media(max-width:850px){.fin-analytics-grid{grid-template-columns:1fr}.fin-chart-panel{min-height:230px}}
 @media(max-width:560px){.fin-chart-heading{flex-direction:column}.fin-month-chart{gap:5px}.fin-bars{gap:3px}}
+
+/* Card surfaces: use spacing, tone and soft elevation instead of outlines. */
+.card,
+.surface-panel,
+.metric-card,
+.setup-panel {
+  border: 0 !important;
+  box-shadow: 0 2px 12px rgba(22, 34, 48, 0.045);
+}
+.dark .card,
+.dark .surface-panel,
+.dark .metric-card,
+.dark .setup-panel {
+  border: 0 !important;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
+}
