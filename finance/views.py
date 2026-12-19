@@ -178,13 +178,16 @@ def category_create(request):
     parish = parish_required(request)
     if not parish: return render(request, "finance/empty.html")
     form = FinanceCategoryForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        obj = form.save(commit=False); obj.parish = parish
-        obj.save()
+    if request.method == "POST":
+        if form.is_valid():
+            obj = form.save(commit=False); obj.parish = parish
+            obj.save()
+            if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                return JsonResponse({"id": str(obj.pk), "label": f"{obj.get_kind_display()} · {obj.name}", "kind": obj.kind})
+            messages.success(request, "Category created.")
+            return redirect(request.POST.get("next") or "finance:categories")
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
-            return JsonResponse({"id": str(obj.pk), "label": f"{obj.get_kind_display()} · {obj.name}", "kind": obj.kind})
-        messages.success(request, "Category created.")
-        return redirect(request.POST.get("next") or "finance:categories")
+            return JsonResponse({"error": "Please check the category details.", "errors": form.errors.get_json_data()}, status=400)
     return render(request, "finance/category_form.html", {"form": form, "title": "Create category"})
 
 
