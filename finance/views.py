@@ -70,11 +70,16 @@ def cashbook(request):
         return render(request, "finance/empty.html")
     start, end = parse_period(request)
     account_id = request.GET.get("account", "")
+    category_id = request.GET.get("category", "")
     accounts = parish.finance_accounts.filter(is_active=True)
+    categories = parish.finance_categories.filter(is_active=True)
     account = accounts.filter(pk=account_id).first() if account_id else None
+    category = categories.filter(pk=category_id).first() if category_id else None
     rows = transaction_queryset(parish).filter(status="posted", date__range=(start, end))
     if account:
         rows = rows.filter(account=account)
+    if category:
+        rows = rows.filter(category=category)
         opening = account.balance_at(start - timedelta(days=1))
     else:
         opening = Decimal("0")
@@ -87,7 +92,7 @@ def cashbook(request):
     closing = opening + income_total - expense_total
     return render(request, "finance/cashbook.html", {
         "start": start, "end": end, "accounts": accounts, "account": account,
-        "receipts": receipts, "payments": payments, "opening": opening,
+        "categories": categories, "category": category, "receipts": receipts, "payments": payments, "opening": opening,
         "income_total": income_total, "expense_total": expense_total, "closing": closing,
     })
 
