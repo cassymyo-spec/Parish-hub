@@ -10,10 +10,11 @@
 </div>
 {% if cfg.tabs %}{% section_tabs cfg.tabs cfg.tab_active %}{% endif %}
 
-<form id="crud-filters" class="card filters" hx-get="{{ list_url }}" hx-target="#crud-list" hx-trigger="input delay:300ms, change" hx-sync="this:replace" hx-push-url="false" onsubmit="return false">
+<form id="crud-filters" class="card filters" hx-get="{{ list_url }}" hx-target="#crud-list" hx-trigger="input, change" hx-indicator=".search-loading" hx-sync="this:replace" hx-push-url="false" onsubmit="return false">
   <div class="search">
     {% icon "search" 16 %}
-    <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="{{ cfg.search_hint }}" autocomplete="off">
+    <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="{{ cfg.search_hint }}" autocomplete="off" aria-label="Search {{ cfg.plural }}">
+    <span class="search-loading htmx-indicator" aria-hidden="true"><span class="search-spinner"></span></span>
   </div>
   {% if cfg.filters_template %}{% include cfg.filters_template %}{% endif %}
 </form>
