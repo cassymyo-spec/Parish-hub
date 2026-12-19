@@ -27,5 +27,18 @@
       <a class="btn btn-secondary" href="{% url 'accounts:password_change' %}">{% icon "key" 16 %}Change password</a>
     </div>
   </form>
+  <div class="appearance-settings">
+    <div><h2>Appearance</h2><p>Choose the accent colour used for navigation and primary actions on this device.</p></div>
+    <div class="accent-options" role="group" aria-label="Accent colour">
+      <button type="button" class="accent-choice" data-accent="blue"><span style="background:#315f9b"></span>Blue</button>
+      <button type="button" class="accent-choice" data-accent="indigo"><span style="background:#5554a6"></span>Indigo</button>
+      <button type="button" class="accent-choice" data-accent="forest"><span style="background:#426b55"></span>Forest</button>
+      <button type="button" class="accent-choice" data-accent="rose"><span style="background:#a34f68"></span>Rose</button>
+    </div>
+    <small class="appearance-note">Your choice is saved in this browser.</small>
+  </div>
 </div>
+<script>
+(function(){var key="ph-accent",buttons=document.querySelectorAll("[data-accent]");function apply(value){var palette={blue:["#315f9b","#edf3fa","#244f83"],indigo:["#5554a6","#f0effb","#45448d"],forest:["#426b55","#edf3ee","#31543f"],rose:["#a34f68","#faeef2","#873d55"]};var c=palette[value]||palette.blue;var root=document.documentElement;root.style.setProperty("--accent",c[0]);root.style.setProperty("--accent-soft",c[1]);root.style.setProperty("--accent-ink",c[2]);localStorage.setItem(key,value);buttons.forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.accent===value));});}var current=localStorage.getItem(key)||"blue";buttons.forEach(function(b){b.addEventListener("click",function(){apply(b.dataset.accent);});});apply(current);})();
+</script>
 {% endblock %}

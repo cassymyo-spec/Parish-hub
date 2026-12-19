@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Parish Hub">
-<script>try{var t=localStorage.getItem("ph-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<script>try{var t=localStorage.getItem("ph-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");var a=localStorage.getItem("ph-accent")||"blue",p={blue:["#315f9b","#edf3fa","#244f83"],indigo:["#5554a6","#f0effb","#45448d"],forest:["#426b55","#edf3ee","#31543f"],rose:["#a34f68","#faeef2","#873d55"]}[a]||["#315f9b","#edf3fa","#244f83"];document.documentElement.style.setProperty("--accent",p[0]);document.documentElement.style.setProperty("--accent-soft",p[1]);document.documentElement.style.setProperty("--accent-ink",p[2])}catch(e){}</script>
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
 <script src="{% static 'js/htmx.min.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}" defer></script>

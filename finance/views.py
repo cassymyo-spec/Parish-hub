@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Sum, Q
+from django.db.models.functions import TruncMonth
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -55,11 +56,33 @@ def dashboard(request):
     recent = qs[:8]
     categories = FinanceCategory.objects.filter(parish=parish, is_active=True)
     accounts = parish.finance_accounts.filter(is_active=True)
+
+    # Analytics are aggregated from posted transactions in the selected period.
+    monthly_rows = list(qs.annotate(month=TruncMonth("date")).values("month").annotate(
+        income=Sum("amount", filter=Q(kind="income")),
+        expenses=Sum("amount", filter=Q(kind="expense")),
+    ).order_by("month"))
+    month_max = max([max(row["income"] or 0, row["expenses"] or 0) for row in monthly_rows] or [Decimal("1")])
+    monthly_analytics = [{
+        "label": row["month"].strftime("%b %Y"),
+        "income": row["income"] or Decimal("0"),
+        "expenses": row["expenses"] or Decimal("0"),
+        "income_pct": float((row["income"] or 0) * 100 / month_max),
+        "expenses_pct": float((row["expenses"] or 0) * 100 / month_max),
+    } for row in monthly_rows]
+    expense_rows = list(qs.filter(kind="expense").values("category__name").annotate(total=Sum("amount")).order_by("-total")[:6])
+    category_max = max([row["total"] or 0 for row in expense_rows] or [Decimal("1")])
+    expense_analytics = [{
+        "name": row["category__name"] or "Uncategorised",
+        "total": row["total"] or Decimal("0"),
+        "pct": float((row["total"] or 0) * 100 / category_max),
+    } for row in expense_rows]
     return render(request, "finance/dashboard.html", {
         "start": start, "end": end, "income": income, "expenses": expenses,
         "net": income-expenses, "opening": opening, "closing": closing,
         "recent": recent, "accounts": accounts, "income_categories": categories.filter(kind="income").count(),
         "expense_categories": categories.filter(kind="expense").count(),
+        "monthly_analytics": monthly_analytics, "expense_analytics": expense_analytics,
     })
 
 
