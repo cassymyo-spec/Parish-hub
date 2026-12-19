@@ -6,6 +6,8 @@ NAV = [
     ("core:dashboard", "Dashboard", "layout-dashboard", None),
     ("people:congregant_list", "Congregants", "users-round", "congregants.view", "people"),
     ("sacraments:baptism_list", "Sacraments", "book-open", "sacraments.view", "sacraments"),
+    ("finance:dashboard", "Church Finance", "wallet", "finance.view", "finance"),
+    ("guilds:list", "Guilds & Sodalities", "users", "guilds.view", "guilds"),
     ("accounts:user_list", "Users", "shield-check", "users.view"),
     ("core:parish", "Parish", "church", "parish.view"),
     ("accounts:log_list", "Activity", "history", "logs.view"),

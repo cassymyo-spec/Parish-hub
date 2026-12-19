@@ -13,6 +13,7 @@ MODULES = [
     ("sacraments", "Sacraments"),
     ("certificates", "Certificates"),
     ("finance", "Finance"),
+    ("guilds", "Guilds and sodalities"),
     ("reports", "Reports"),
     ("logs", "Activity log"),
 ]
@@ -34,7 +35,7 @@ def grant(modules, ops):
     return {f"{m}.{o}" for m in modules for o in ops if f"{m}.{o}" in ALL_CODES}
 
 
-_records = ["congregants", "families", "sacraments", "certificates"]
+_records = ["congregants", "families", "sacraments", "certificates", "guilds"]
 
 DEFAULT_ROLES = [
     {
@@ -57,12 +58,12 @@ DEFAULT_ROLES = [
     {
         "name": "Treasurer",
         "description": "Records and reviews parish finances.",
-        "permissions": grant(["finance"], ["view", "create", "edit"]) | {"reports.view", "congregants.view", "parish.view"},
+        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view"},
     },
     {
         "name": "Outstation Leader",
         "description": "Manages congregant and family records for assigned outstations.",
-        "permissions": grant(["congregants", "families"], ["view", "create", "edit"])
+        "permissions": grant(["congregants", "families", "guilds"], ["view", "create", "edit"])
         | {"sacraments.view", "certificates.view", "parish.view"},
     },
     {

@@ -25,6 +25,8 @@ INSTALLED_APPS = [
     "accounts",
     "people",
     "sacraments",
+    "finance",
+    "guilds",
 ]
 
 MIDDLEWARE = [

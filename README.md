@@ -37,3 +37,26 @@ Account menu
   The Online indicator is gone; a small Offline pill appears in the top bar only when the connection drops.
 Family form
   Adding or editing a family also adds and edits its members (each is a congregant). Sections can be picked or typed in place.
+
+
+## Church Finance
+
+The `finance` app adds a parish-scoped finance workspace with:
+- Finance dashboard and date-range summaries.
+- Cash and bank accounts with opening balances and opening dates.
+- Separate income and expense categories, with create/edit/activate controls.
+- Income receipts and expense payments with references, payee/payer, notes, draft and posted states.
+- A two-sided cashbook showing opening balance b/d, receipts, payments, closing balance c/d and balanced totals.
+- Date, account, category, type and status filters.
+- Category reports and CSV exports.
+- Voiding instead of hard deletion so a transaction remains in the parish financial history.
+
+After updating an existing installation, run:
+
+```bash
+python manage.py migrate
+```
+
+Users need the `finance.view`, `finance.create`, and `finance.edit` permissions as appropriate. The default Treasurer role receives finance access through `accounts.permissions.DEFAULT_ROLES`. Create at least one cash/bank account and income/expense categories before entering transactions.
+
+Accounting note: each cashbook is a receipts-and-payments book for a selected account or all accounts. The opening balance is carried from the account's opening balance and posted prior transactions; the closing balance is automatically carried forward. Draft and void entries do not affect balances.
