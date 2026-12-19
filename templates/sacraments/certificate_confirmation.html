@@ -1,0 +1,12 @@
+{% extends "sacraments/certificate_base.html" %}
+{% block doc %}Confirmation certificate{% endblock %}
+{% block heading %}Certificate of Confirmation{% endblock %}
+{% block body %}
+<div class="name">{{ obj.congregant.full_name }}</div>
+<p class="text">
+  {% if obj.confirmation_name %}who took the confirmation name <b>{{ obj.confirmation_name }}</b>,{% endif %}
+  was confirmed on <b>{{ obj.date|date:"j F Y" }}</b> at <b>{{ obj.place }}</b> by <b>{{ obj.minister }}</b>.
+  {% if obj.sponsor %}<br>Sponsor: <b>{{ obj.sponsor }}</b>.{% endif %}
+  {% with b=obj.congregant.baptism %}{% if b %}<br>Baptised on <b>{{ b.date|date:"j F Y" }}</b> at <b>{{ b.place }}</b>.{% endif %}{% endwith %}
+</p>
+{% endblock %}

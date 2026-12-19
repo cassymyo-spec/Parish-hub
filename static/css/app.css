@@ -78,7 +78,7 @@ h1, h2, h3 { font-style: normal; }
 
 .card { background: var(--surface); border-radius: 12px; box-shadow: var(--shadow-sm); }
 .pad { padding: 16px; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .stat { padding: 14px 16px; }
 .stat .l { font-size: 12px; color: var(--muted); }
 .stat .v { font-size: 24px; font-weight: 600; margin-top: 2px; letter-spacing: -0.02em; }
@@ -325,3 +325,20 @@ h1, h2, h3 { font-style: normal; }
 .dark .tabs a.on .count { background: rgba(4, 32, 28, 0.18); color: #04201c; }
 .dark .badge-blue, .dark .avatar { color: #60a5fa; }
 .dark .inline-box .input, .dark .inline-box .select { background: var(--surface); }
+
+
+/* Record lists: extra column layouts (desktop only; mobile keeps the stacked row) */
+@media (min-width: 901px) {
+  .row.n5 { grid-template-columns: minmax(220px, 2.4fr) minmax(110px, 1.2fr) minmax(110px, 1.2fr) minmax(130px, 1.2fr) 40px; }
+  .row.n6 { grid-template-columns: minmax(220px, 2.2fr) minmax(110px, 1.1fr) minmax(110px, 1.1fr) minmax(130px, 1.3fr) 104px 40px; }
+}
+.sub-h { margin: 20px 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.sacr-list { display: grid; gap: 8px; }
+.sacr { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); box-shadow: var(--shadow-sm); }
+.sacr .ic { width: 32px; height: 32px; border-radius: 10px; background: var(--blue-tint); color: var(--blue-ink); display: grid; place-items: center; flex-shrink: 0; }
+.sacr > div:not(.acts) { flex: 1; min-width: 0; }
+.sacr b { display: block; font-size: 14px; font-weight: 600; }
+.sacr small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.sacr .acts { display: flex; gap: 6px; flex-shrink: 0; }
+.sacr[hx-get]:hover { background: var(--soft); }
+@media (max-width: 900px) { .row.n5, .row.n6 { grid-template-columns: 1fr auto; } .sacr { flex-wrap: wrap; } }

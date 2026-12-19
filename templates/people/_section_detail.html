@@ -1,0 +1,24 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}{{ obj.name }}{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <dl class="kv">
+    <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
+    <dt>Leader</dt><dd>{{ obj.leader_name|default:"Not set" }}</dd>
+    <dt>People</dt><dd>{{ member_total }}</dd>
+  </dl>
+  <h3 class="sub-h">Families</h3>
+  <div class="sacr-list">
+    {% for f in families %}
+    <div class="sacr" tabindex="0" hx-get="{% url 'people:family_detail' f.pk %}" hx-target="#modal-root" style="cursor:pointer">
+      <span class="avatar">{{ f.name|slice:":1"|upper }}</span><div><b>{{ f }}</b><small>{{ f.member_count }} member{{ f.member_count|pluralize }}</small></div>
+    </div>
+    {% empty %}<p class="hint">No families in this section yet.</p>{% endfor %}
+  </div>
+  <div class="actions-row">
+    {% if user|can:"families.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
+    {% if user|can:"families.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
+  </div>
+</div>
+{% endblock %}

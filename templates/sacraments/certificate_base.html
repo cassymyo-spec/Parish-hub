@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block doc %}Certificate{% endblock %} · {{ obj.certificate_no }}</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef0f3; font-family: Georgia, "Times New Roman", serif; color: #1b1b1b; }
+  .bar { display: flex; justify-content: center; gap: 8px; padding: 14px; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bar button { border: 0; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 500; cursor: pointer; background: #1a56db; color: #fff; }
+  .sheet { width: 277mm; min-height: 186mm; margin: 0 auto 24px; background: #fff; padding: 10mm; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+  .frame { border: 2px solid #1a3d8f; padding: 3mm; height: 100%; min-height: 166mm; }
+  .inner { border: 1px solid #1a3d8f; min-height: 160mm; padding: 12mm 16mm; text-align: center; display: flex; flex-direction: column; }
+  .parish { font-size: 13pt; letter-spacing: .18em; text-transform: uppercase; color: #1a3d8f; }
+  .diocese { font-size: 10.5pt; color: #555; margin-top: 2px; }
+  h1 { font-size: 30pt; font-weight: normal; letter-spacing: .06em; margin: 10mm 0 2mm; color: #1a3d8f; }
+  .lead { font-size: 12pt; font-style: italic; color: #555; }
+  .name { font-size: 24pt; margin: 6mm 0 4mm; border-bottom: 1px solid #999; display: inline-block; padding: 0 12mm 1mm; align-self: center; }
+  .text { font-size: 13pt; line-height: 1.75; max-width: 205mm; margin: 0 auto; }
+  .text b { font-weight: normal; border-bottom: 1px dotted #777; padding: 0 2px; }
+  .sign { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12mm; padding-top: 14mm; font-size: 10.5pt; }
+  .sign div { flex: 1; border-top: 1px solid #333; padding-top: 2mm; }
+  .sign .seal { flex: 0 0 34mm; height: 34mm; border: 1px dashed #aaa; border-radius: 50%; display: grid; place-items: center; color: #aaa; font-size: 9pt; }
+  .foot { margin-top: 8mm; font-size: 9.5pt; color: #666; display: flex; justify-content: space-between; }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { box-shadow: none; margin: 0; padding: 0; width: auto; } }
+</style></head>
+<body>
+<div class="bar"><button type="button" onclick="window.print()">Print certificate</button><button type="button" onclick="window.close()" style="background:#e5e7eb;color:#1f2937">Close</button></div>
+<div class="sheet"><div class="frame"><div class="inner">
+  <div class="parish">{{ parish.name }}</div>
+  <div class="diocese">{% if parish.diocese %}{{ parish.diocese }} Diocese{% endif %}{% if parish.address %}{% if parish.diocese %} · {% endif %}{{ parish.address }}{% endif %}</div>
+  <h1>{% block heading %}{% endblock %}</h1>
+  <div class="lead">This is to certify that</div>
+  {% block body %}{% endblock %}
+  <div class="sign">
+    <div>Parish Priest</div>
+    <span class="seal">Parish seal</span>
+    <div>Date of issue: {% now "j F Y" %}</div>
+  </div>
+  <div class="foot"><span>Certificate no. {{ obj.certificate_no }}{% if obj.register_no %} · Register {{ obj.register_no }}{% endif %}</span><span>{{ parish.name }}</span></div>
+</div></div></div>
+</body></html>

@@ -1,0 +1,22 @@
+{% load ui %}
+<div class="card">
+  {% if page.object_list %}
+  <div class="row head n5">
+    <div>Section</div><div>Outstation</div><div>Leader</div><div>Size</div><div></div>
+  </div>
+  {% for s in page %}
+  <div class="row n5" tabindex="0" hx-get="{% crud_url cfg 'detail' s.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
+    <div class="person"><span class="avatar">{{ s.name|slice:":1"|upper }}</span><div style="min-width:0"><b class="trunc">{{ s.name }}</b></div></div>
+    <div class="hide-sm trunc">{{ s.outstation.name|default:"Main church" }}</div>
+    <div class="hide-sm trunc muted">{{ s.leader_name|default:"—" }}</div>
+    <div><span class="badge">{{ s.family_count }} famil{{ s.family_count|pluralize:"y,ies" }}</span> <span class="badge hide-sm">{{ s.member_count }} people</span></div>
+    <div class="hide-sm">
+      {% if user|can:"families.edit" %}<button class="btn btn-ghost btn-icon" type="button" aria-label="Edit {{ s.name }}" hx-get="{% crud_url cfg 'edit' s.pk %}" hx-target="#modal-root" hx-trigger="click consume">{% icon "pencil" 16 %}</button>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% include "partials/pager.html" with pager_url=list_url pager_target="#crud-list" pager_form="#crud-filters" %}
+  {% else %}
+  <div class="empty"><b>No sections yet</b>Sections group families into small communities within an outstation.</div>
+  {% endif %}
+</div>

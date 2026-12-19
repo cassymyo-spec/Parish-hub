@@ -1,0 +1,4 @@
+<select class="select" name="year" aria-label="Year">
+  <option value="">All years</option>
+  {% for y in years %}<option value="{{ y }}" {% if filters.year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>{% endfor %}
+</select>

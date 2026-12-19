@@ -162,6 +162,7 @@ class ActivityLog(SyncModel):
         ("activated", "Activated"),
         ("deactivated", "Deactivated"),
         ("password_reset", "Password reset"),
+        ("printed", "Printed"),
         ("login", "Signed in"),
     ]
 

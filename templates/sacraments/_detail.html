@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}{{ cfg.label|capfirst }}{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <dl class="kv">
+    {% for label, value in fields %}{% if value %}<dt>{{ label }}</dt><dd>{% if value.year %}{{ value|date:"j F Y" }}{% else %}{{ value }}{% endif %}</dd>{% endif %}{% endfor %}
+  </dl>
+  <div class="actions-row">
+    {% if user|can:"certificates.view" %}<a class="btn btn-primary" href="{% url 'sacraments:certificate' cfg.key obj.pk %}" target="_blank" rel="noopener">{% icon "printer" 16 %}Print certificate</a>{% endif %}
+    {% if user|can:"sacraments.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
+    {% if user|can:"sacraments.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
+  </div>
+</div>
+{% endblock %}

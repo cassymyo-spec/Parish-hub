@@ -1,0 +1,36 @@
+{% load ui %}
+<div class="stats">
+  <div class="card stat"><div class="l">Congregants</div><div class="v">{{ stats.total }}</div></div>
+  <div class="card stat"><div class="l">Baptised</div><div class="v">{{ stats.baptised }}</div></div>
+  <div class="card stat"><div class="l">Confirmed</div><div class="v">{{ stats.confirmed }}</div></div>
+  <div class="card stat"><div class="l">Active</div><div class="v">{{ stats.active }}</div></div>
+</div>
+<div class="card">
+  {% if page.object_list %}
+  <div class="row head n6">
+    <div>Person</div><div>Outstation</div><div>Family</div><div>Sacraments</div><div>Status</div><div></div>
+  </div>
+  {% for c in page %}
+  <div class="row n6" tabindex="0" hx-get="{% crud_url cfg 'detail' c.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
+    <div class="person">
+      <span class="avatar">{{ c.initials }}</span>
+      <div style="min-width:0"><b class="trunc">{{ c.full_name }}</b><small>{% if c.age is not None %}{{ c.age }} yrs{% else %}Age unknown{% endif %}{% if c.phone %} · {{ c.phone }}{% endif %}</small></div>
+    </div>
+    <div class="hide-sm trunc">{{ c.outstation.name|default:"Main church" }}<span class="cell-sub trunc">{{ c.section.name|default:"No section" }}</span></div>
+    <div class="hide-sm trunc muted">{{ c.family.name|default:"—" }}</div>
+    <div class="hide-sm">
+      {% if c.baptism %}<span class="badge badge-blue">Baptised</span>{% endif %}
+      {% if c.confirmation %}<span class="badge badge-blue">Confirmed</span>{% endif %}
+      {% if not c.baptism %}<span class="badge">None</span>{% endif %}
+    </div>
+    <div>{% if c.status == "active" %}<span class="badge badge-green">Active</span>{% elif c.status == "moved" %}<span class="badge badge-amber">Moved</span>{% else %}<span class="badge">Deceased</span>{% endif %}</div>
+    <div class="hide-sm">
+      {% if user|can:"congregants.edit" %}<button class="btn btn-ghost btn-icon" type="button" aria-label="Edit {{ c.full_name }}" hx-get="{% crud_url cfg 'edit' c.pk %}" hx-target="#modal-root" hx-trigger="click consume">{% icon "pencil" 16 %}</button>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% include "partials/pager.html" with pager_url=list_url pager_target="#crud-list" pager_form="#crud-filters" %}
+  {% else %}
+  <div class="empty"><b>No congregants found</b>Try a different search or filter, or add the first person.</div>
+  {% endif %}
+</div>

@@ -4,7 +4,9 @@ from django.urls import reverse
 
 NAV = [
     ("core:dashboard", "Dashboard", "layout-dashboard", None),
-    ("accounts:user_list", "Users", "users", "users.view"),
+    ("people:congregant_list", "Congregants", "users-round", "congregants.view", "people"),
+    ("sacraments:baptism_list", "Sacraments", "book-open", "sacraments.view", "sacraments"),
+    ("accounts:user_list", "Users", "shield-check", "users.view"),
     ("core:parish", "Parish", "church", "parish.view"),
     ("accounts:log_list", "Activity", "history", "logs.view"),
 ]
@@ -20,11 +22,14 @@ def shell(request):
     current = f"{match.app_name}:{match.url_name}" if match else ""
     section = current.split("_")[0] if current else ""
     items = []
-    for name, label, icon, code in NAV:
+    app = match.app_name if match else ""
+    for name, label, icon, code, *ns in NAV:
         if code and not user.can(code):
             continue
         prefix = name.split("_")[0]
         active = current == name or (name != "core:dashboard" and section == prefix)
+        if ns:
+            active = app == ns[0]
         if name == "accounts:user_list" and section == "accounts:role":
             active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})

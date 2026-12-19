@@ -1,0 +1,30 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}{{ obj }}{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <dl class="kv">
+    <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
+    <dt>Section</dt><dd>{{ obj.section.name|default:"None" }}</dd>
+    <dt>Address</dt><dd>{{ obj.address|default:"Not provided" }}</dd>
+    <dt>Phone</dt><dd>{{ obj.phone|default:"Not provided" }}</dd>
+  </dl>
+  <h3 class="sub-h">Members</h3>
+  <div class="sacr-list">
+    {% for m in members %}
+    <div class="sacr" tabindex="0" hx-get="{% url 'people:congregant_detail' m.pk %}" hx-target="#modal-root" style="cursor:pointer">
+      <span class="avatar">{{ m.initials }}</span>
+      <div><b>{{ m.full_name }}</b><small>{{ m.get_relationship_display|default:"Member" }}{% if m.age is not None %} · {{ m.age }} yrs{% endif %}</small></div>
+      <div class="acts">{% if m.baptism %}<span class="badge badge-blue">Baptised</span>{% endif %}{% if m.confirmation %}<span class="badge badge-blue">Confirmed</span>{% endif %}</div>
+    </div>
+    {% empty %}
+    <p class="hint">No members yet.</p>
+    {% endfor %}
+  </div>
+  <div class="actions-row">
+    {% if user|can:"congregants.create" %}<button class="btn btn-primary" hx-get="{% url 'people:congregant_create' %}?family={{ obj.pk }}" hx-target="#modal-root">{% icon "plus" 16 %}Add member</button>{% endif %}
+    {% if user|can:"families.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
+    {% if user|can:"families.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "sacraments/certificate_base.html" %}
+{% block doc %}Baptism certificate{% endblock %}
+{% block heading %}Certificate of Baptism{% endblock %}
+{% block body %}
+<div class="name">{{ obj.congregant.full_name }}</div>
+<p class="text">
+  {% if obj.father_name or obj.mother_name %}{% if obj.congregant.gender == "M" %}son{% elif obj.congregant.gender == "F" %}daughter{% else %}child{% endif %} of <b>{% if obj.father_name %}{{ obj.father_name }}{% endif %}{% if obj.father_name and obj.mother_name %} and {% endif %}{% if obj.mother_name %}{{ obj.mother_name }}{% endif %}</b>,{% endif %}
+  {% if obj.congregant.date_of_birth %}born on <b>{{ obj.congregant.date_of_birth|date:"j F Y" }}</b>,{% endif %}
+  was baptised on <b>{{ obj.date|date:"j F Y" }}</b> at <b>{{ obj.place }}</b> by <b>{{ obj.minister }}</b>.
+  {% if obj.godparents %}<br>Godparents: <b>{{ obj.godparents }}</b>.{% endif %}
+</p>
+{% endblock %}

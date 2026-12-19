@@ -25,6 +25,11 @@
   <div class="card stat"><div class="l">Clergy</div><div class="v">{{ stats.clergy }}</div></div>
   <div class="card stat"><div class="l">Non clergy</div><div class="v">{{ stats.lay }}</div></div>
   {% endif %}
+  {% if people_stats %}
+  <div class="card stat"><div class="l">Congregants</div><div class="v">{{ people_stats.congregants }}</div></div>
+  <div class="card stat"><div class="l">Families</div><div class="v">{{ people_stats.families }}</div></div>
+  <div class="card stat"><div class="l">Baptisms this year</div><div class="v">{{ people_stats.baptisms }}</div></div>
+  {% endif %}
   <div class="card stat"><div class="l">Outstations</div><div class="v">{{ outstation_count }}</div></div>
 </div>
 

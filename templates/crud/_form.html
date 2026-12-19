@@ -1,0 +1,23 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block size %}{{ cfg.form_size }}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body form sectioned" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+  {% for section in layout %}
+  <section class="form-section">
+    {% if section.heading %}<h3>{{ section.heading }}</h3>{% endif %}
+    {% for row in section.rows %}
+      {% if row|length > 1 %}<div class="grid-2">{% for f in row %}{% include "partials/field.html" with field=f %}{% endfor %}</div>
+      {% else %}{% include "partials/field.html" with field=row.0 %}{% endif %}
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <div class="modal-foot sticky">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-primary" type="submit">{{ title }}</button>
+  </div>
+</form>
+{% endblock %}

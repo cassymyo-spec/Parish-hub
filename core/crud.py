@@ -1,0 +1,209 @@
+"""Small modal-CRUD engine shared by the record apps (people, sacraments).
+
+One Resource gives a list page (search, filters, paging), a detail modal,
+create/edit modals and a delete confirmation, all behind the same permission
+codes, parish scoping and activity log used by Users.
+"""
+from django import forms
+from django.core.paginator import Paginator
+from django.db.models import ProtectedError, Q
+from django.shortcuts import get_object_or_404, render
+from django.urls import path, reverse
+
+from accounts.forms import StyledMixin
+from accounts.permissions import is_htmx, require
+from accounts.services import current_parish, record
+from accounts.views import done, fail
+
+from .models import Outstation
+
+PAGE_SIZE = 15
+
+
+def restricted_outstations(user):
+    """Outstation ids a user is limited to; empty means every outstation."""
+    if user.is_superuser or user.is_parish_admin:
+        return []
+    return user.outstation_ids
+
+
+def scope_outstation(qs, user, field="outstation"):
+    ids = restricted_outstations(user)
+    return qs.filter(**{f"{field}__in": ids}) if ids else qs
+
+
+class DateInput(forms.DateInput):
+    input_type = "date"
+
+    def __init__(self, **kwargs):
+        super().__init__(format="%Y-%m-%d", **kwargs)
+
+
+class ScopedForm(StyledMixin, forms.ModelForm):
+    def __init__(self, *args, parish=None, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.parish = parish
+        self.user = user
+
+    def limit_outstations(self, name="outstation"):
+        qs = Outstation.objects.filter(parish=self.parish, is_active=True)
+        ids = restricted_outstations(self.user) if self.user else []
+        if ids:
+            qs = qs.filter(pk__in=ids)
+        field = self.fields[name]
+        field.queryset = qs
+        field.empty_label = "Main church"
+
+
+class Resource:
+    def __init__(
+        self,
+        *,
+        key,
+        ns,
+        prefix,
+        model,
+        form,
+        perm,
+        label,
+        plural,
+        subtitle,
+        queryset,
+        rows_template,
+        detail_template,
+        layout,
+        search=(),
+        filters_template=None,
+        apply_filters=None,
+        extras=None,
+        tabs=None,
+        initial=None,
+        prepare=None,
+        detail_ctx=None,
+        form_size="modal-lg",
+        heading=None,
+        tab_active="",
+        delete_note="",
+        protected_msg="This record is linked to other records and cannot be deleted.",
+        search_hint="Search",
+    ):
+        self.__dict__.update(locals())
+        del self.__dict__["self"]
+
+    # urls ---------------------------------------------------------------
+    def url(self, name, pk=None):
+        return reverse(f"{self.ns}:{self.key}_{name}", args=[pk] if pk else [])
+
+    @property
+    def create_perm(self):
+        return f"{self.perm}.create"
+
+    @property
+    def list_url(self):
+        return self.url("list")
+
+    @property
+    def create_url(self):
+        return self.url("create")
+
+    def urls(self):
+        k, p = self.key, self.prefix
+        return [
+            path(f"{p}/", self._wrap("view", self.list_view), name=f"{k}_list"),
+            path(f"{p}/new/", self._wrap("create", self.create_view), name=f"{k}_create"),
+            path(f"{p}/<uuid:pk>/", self._wrap("view", self.detail_view), name=f"{k}_detail"),
+            path(f"{p}/<uuid:pk>/edit/", self._wrap("edit", self.edit_view), name=f"{k}_edit"),
+            path(f"{p}/<uuid:pk>/delete/", self._wrap("delete", self.delete_view), name=f"{k}_delete"),
+        ]
+
+    def _wrap(self, op, view):
+        return require(f"{self.perm}.{op}")(view)
+
+    # helpers ------------------------------------------------------------
+    def scoped(self, request):
+        parish = current_parish(request.user)
+        if parish is None:
+            return self.model.objects.none(), None
+        return self.queryset(request.user, parish), parish
+
+    def get(self, request, pk):
+        qs, _ = self.scoped(request)
+        return get_object_or_404(qs, pk=pk)
+
+    # views --------------------------------------------------------------
+    def list_view(self, request):
+        qs, parish = self.scoped(request)
+        for term in request.GET.get("q", "").split():
+            cond = Q()
+            for field in self.search:
+                cond |= Q(**{f"{field}__icontains": term})
+            qs = qs.filter(cond)
+        if self.apply_filters:
+            qs = self.apply_filters(request, qs)
+        ctx = {
+            "cfg": self,
+            "parish": parish,
+            "filters": request.GET,
+            "list_url": self.list_url,
+            "stations": Outstation.objects.filter(parish=parish, is_active=True) if parish else [],
+        }
+        if self.extras:
+            ctx.update(self.extras(request, parish))
+        ctx["page"] = Paginator(qs, PAGE_SIZE).get_page(request.GET.get("page"))
+        if is_htmx(request) and request.headers.get("HX-Target") == "crud-list":
+            return render(request, self.rows_template, ctx)
+        return render(request, "crud/list.html", ctx)
+
+    def detail_view(self, request, pk):
+        obj = self.get(request, pk)
+        ctx = {"cfg": self, "obj": obj}
+        if self.detail_ctx:
+            ctx.update(self.detail_ctx(request, obj))
+        return render(request, self.detail_template, ctx)
+
+    def create_view(self, request):
+        return self._form(request, None)
+
+    def edit_view(self, request, pk):
+        return self._form(request, self.get(request, pk))
+
+    def _form(self, request, obj):
+        parish = current_parish(request.user)
+        if parish is None:
+            return fail("Set up the parish first.")
+        creating = obj is None
+        initial = self.initial(request, parish) if creating and self.initial else None
+        form = self.form(request.POST or None, instance=obj, parish=parish, user=request.user, initial=initial)
+        if request.method == "POST" and form.is_valid():
+            instance = form.save(commit=False)
+            instance.parish = parish
+            if self.prepare:
+                self.prepare(instance, request)
+            instance.save()
+            form.save_m2m()
+            record(request.user, "created" if creating else "updated", self.label.title(), str(instance))
+            return done(f"{instance} {'added' if creating else 'updated'}.", refreshList={})
+        layout = []
+        for row in self.layout:
+            if isinstance(row, str):
+                layout.append({"heading": row, "rows": []})
+            else:
+                if not layout:
+                    layout.append({"heading": "", "rows": []})
+                layout[-1]["rows"].append([form[name] for name in row])
+        action = self.url("create") if creating else self.url("edit", obj.pk)
+        title = f"Add {self.label}" if creating else f"Edit {self.label}"
+        return render(request, "crud/_form.html", {"cfg": self, "form": form, "layout": layout, "action": action, "title": title})
+
+    def delete_view(self, request, pk):
+        obj = self.get(request, pk)
+        action = self.url("delete", pk)
+        if request.method == "POST":
+            name = str(obj)
+            try:
+                obj.delete()
+            except ProtectedError:
+                return fail(self.protected_msg)
+            record(request.user, "deleted", self.label.title(), name)
+            return done(f"{name} deleted.", refreshList={})
+        return render(request, "crud/_delete.html", {"cfg": self, "obj": obj, "action": action})

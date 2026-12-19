@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ cfg.plural|capfirst }} · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ cfg.heading|default:cfg.plural|capfirst }}</h1><p>{{ cfg.subtitle }}</p></div>
+  {% if user|can:cfg.create_perm %}
+  <button class="btn btn-primary" hx-get="{{ cfg.create_url }}" hx-target="#modal-root">{% icon "plus" 16 %}Add {{ cfg.label }}</button>
+  {% endif %}
+</div>
+{% if cfg.tabs %}{% section_tabs cfg.tabs cfg.tab_active %}{% endif %}
+
+<form id="crud-filters" class="card filters" hx-get="{{ list_url }}" hx-target="#crud-list" hx-trigger="input delay:300ms, change" hx-sync="this:replace" hx-push-url="false" onsubmit="return false">
+  <div class="search">
+    {% icon "search" 16 %}
+    <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="{{ cfg.search_hint }}" autocomplete="off">
+  </div>
+  {% if cfg.filters_template %}{% include cfg.filters_template %}{% endif %}
+</form>
+
+<div id="crud-list" hx-get="{{ list_url }}" hx-trigger="refreshList from:body" hx-include="#crud-filters" hx-target="#crud-list">
+  {% include cfg.rows_template %}
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "sacraments/certificate_base.html" %}
+{% block doc %}Marriage certificate{% endblock %}
+{% block heading %}Certificate of Marriage{% endblock %}
+{% block body %}
+<div class="name">{{ obj.groom_name }}</div>
+<div class="lead" style="margin:-1mm 0 1mm">and</div>
+<div class="name" style="margin-top:2mm">{{ obj.bride_name }}</div>
+<p class="text">
+  were united in holy matrimony on <b>{{ obj.date|date:"j F Y" }}</b> at <b>{{ obj.place }}</b>
+  before <b>{{ obj.minister }}</b>.
+  {% if obj.witnesses %}<br>Witnesses: <b>{{ obj.witnesses }}</b>.{% endif %}
+</p>
+{% endblock %}

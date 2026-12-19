@@ -22,3 +22,12 @@ Production
 Layout
   Users is one section with two tabs: Users and Roles (roles live at /users/roles/).
   Dark mode toggle is in the sidebar footer; the choice is remembered per browser.
+
+Records (added after user management)
+  Congregants section, three tabs: Congregants, Families, Sections (/congregants/, /families/, /sections/).
+  Sacraments section, three tabs: Baptisms, Confirmations, Marriages (/baptisms/ etc.).
+  Certificates print from /certificates/<baptism|confirmation|marriage>/<id>/ (A4 landscape) and every print is logged.
+  Certificate numbers are automatic per parish and year, for example BAP-2026-0001.
+  Rules: one baptism per person, confirmation needs a baptism and cannot precede it, one head per family,
+  people with sacrament records cannot be deleted. Outstation-limited users only see their own outstations.
+  New record types can reuse core/crud.py (Resource) to get list, search, filters, modals and permissions.

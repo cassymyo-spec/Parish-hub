@@ -1,0 +1,155 @@
+from django.db.models import Count, Q
+
+from accounts.views import parse_uuid
+from core.crud import Resource, scope_outstation
+
+from .forms import CongregantForm, FamilyForm, SectionForm
+from .models import Congregant, Family, Section
+
+
+def station_section_filters(request, qs):
+    station = request.GET.get("station")
+    if station:
+        qs = qs.filter(outstation_id=station)
+    section = request.GET.get("section")
+    if section:
+        qs = qs.filter(section_id=section)
+    return qs
+
+
+def parish_sections(parish):
+    return Section.objects.filter(parish=parish)
+
+
+# Congregants ---------------------------------------------------------------
+def congregant_qs(user, parish):
+    qs = Congregant.objects.filter(parish=parish)
+    qs = scope_outstation(qs, user)
+    return qs.select_related("outstation", "section", "family", "baptism", "confirmation")
+
+
+def congregant_filters(request, qs):
+    qs = station_section_filters(request, qs)
+    status = request.GET.get("status")
+    if status:
+        qs = qs.filter(status=status)
+    sacrament = request.GET.get("sacrament")
+    if sacrament == "baptised":
+        qs = qs.filter(baptism__isnull=False)
+    elif sacrament == "unbaptised":
+        qs = qs.filter(baptism__isnull=True)
+    elif sacrament == "confirmed":
+        qs = qs.filter(confirmation__isnull=False)
+    elif sacrament == "unconfirmed":
+        qs = qs.filter(baptism__isnull=False, confirmation__isnull=True)
+    return qs
+
+
+def congregant_extras(request, parish):
+    base = congregant_qs(request.user, parish) if parish else Congregant.objects.none()
+    stats = base.aggregate(
+        total=Count("pk"),
+        baptised=Count("pk", filter=Q(baptism__isnull=False)),
+        confirmed=Count("pk", filter=Q(confirmation__isnull=False)),
+        active=Count("pk", filter=Q(status="active")),
+    )
+    return {"stats": stats, "sections": parish_sections(parish) if parish else []}
+
+
+def congregant_initial(request, parish):
+    fid = parse_uuid(request.GET.get("family"))
+    family = Family.objects.filter(parish=parish, pk=fid).first() if fid else None
+    if not family:
+        return None
+    return {
+        "family": family.pk,
+        "last_name": family.name,
+        "outstation": family.outstation_id,
+        "section": family.section_id,
+        "address": family.address,
+        "phone": family.phone,
+        "relationship": "child" if family.members.exists() else "head",
+    }
+
+
+def congregant_detail(request, obj):
+    marriages = list(obj.marriages_as_groom.all()) + list(obj.marriages_as_bride.all())
+    return {
+        "baptism": getattr(obj, "baptism", None),
+        "confirmation": getattr(obj, "confirmation", None),
+        "marriages": marriages,
+    }
+
+
+congregants = Resource(
+    key="congregant", ns="people", prefix="congregants", model=Congregant, form=CongregantForm,
+    perm="congregants", label="congregant", plural="congregants", heading="Congregants",
+    subtitle="Everyone who belongs to the parish and its outstations.",
+    queryset=congregant_qs, rows_template="people/_congregant_rows.html", detail_template="people/_congregant_detail.html",
+    filters_template="people/_congregant_filters.html", apply_filters=congregant_filters, extras=congregant_extras,
+    search=["first_name", "last_name", "phone", "national_id", "family__name"], search_hint="Search name, phone, ID or family",
+    tabs="people", tab_active="people:congregant_list", initial=congregant_initial, detail_ctx=congregant_detail,
+    layout=[
+        "Personal details", ["first_name", "last_name"], ["gender", "date_of_birth"], ["phone", "email"], ["national_id", "occupation"], ["address"],
+        "Belonging", ["outstation", "section"], ["family", "relationship"], ["status"],
+    ],
+    protected_msg="This person has sacrament records. Mark them as moved or deceased instead of deleting.",
+    delete_note="People with sacrament records cannot be deleted.",
+)
+
+
+# Families -------------------------------------------------------------------
+def family_qs(user, parish):
+    qs = scope_outstation(Family.objects.filter(parish=parish), user)
+    return qs.select_related("outstation", "section").annotate(member_count=Count("members")).prefetch_related("members")
+
+
+def family_extras(request, parish):
+    return {"sections": parish_sections(parish) if parish else []}
+
+
+def family_detail(request, obj):
+    return {"members": obj.members.select_related("baptism", "confirmation").order_by("date_of_birth")}
+
+
+families = Resource(
+    key="family", ns="people", prefix="families", model=Family, form=FamilyForm,
+    perm="families", label="family", plural="families", heading="Congregants",
+    subtitle="Households grouped by outstation and section.",
+    queryset=family_qs, rows_template="people/_family_rows.html", detail_template="people/_family_detail.html",
+    filters_template="people/_congregant_filters_light.html", apply_filters=station_section_filters, extras=family_extras,
+    search=["name", "phone", "address"], search_hint="Search family, phone or address",
+    tabs="people", tab_active="people:family_list", detail_ctx=family_detail, form_size="",
+    layout=[["name"], ["outstation", "section"], ["address"], ["phone"]],
+    delete_note="Members stay in the register but are no longer linked to this family.",
+)
+
+
+# Sections -------------------------------------------------------------------
+def section_qs(user, parish):
+    qs = scope_outstation(Section.objects.filter(parish=parish), user)
+    return qs.select_related("outstation").annotate(family_count=Count("families", distinct=True), member_count=Count("congregants", distinct=True))
+
+
+def section_filters(request, qs):
+    station = request.GET.get("station")
+    return qs.filter(outstation_id=station) if station else qs
+
+
+def section_detail(request, obj):
+    return {"families": obj.families.annotate(member_count=Count("members"))[:50], "member_total": obj.congregants.count()}
+
+
+sections = Resource(
+    key="section", ns="people", prefix="sections", model=Section, form=SectionForm,
+    perm="families", label="section", plural="sections", heading="Congregants",
+    subtitle="Pastoral sections and small communities.",
+    queryset=section_qs, rows_template="people/_section_rows.html", detail_template="people/_section_detail.html",
+    filters_template="people/_station_filter.html", apply_filters=section_filters,
+    search=["name", "leader_name"], search_hint="Search section or leader",
+    tabs="people", tab_active="people:section_list", detail_ctx=section_detail, form_size="",
+    layout=[["name"], ["outstation"], ["leader_name"]],
+    delete_note="Families and people in it stay in the register without a section.",
+)
+
+RESOURCES = [congregants, families, sections]

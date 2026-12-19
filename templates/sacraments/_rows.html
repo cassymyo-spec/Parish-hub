@@ -1,0 +1,31 @@
+{% load ui %}
+<div class="card">
+  {% if page.object_list %}
+  <div class="row head n6">
+    <div>{% if cfg.key == "marriage" %}Couple{% else %}Person{% endif %}</div><div>Date</div><div>Place</div><div>Minister</div><div>Certificate</div><div></div>
+  </div>
+  {% for o in page %}
+  <div class="row n6" tabindex="0" hx-get="{% crud_url cfg 'detail' o.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
+    <div class="person">
+      {% if cfg.key == "marriage" %}
+      <span class="avatar">{% icon "heart" 16 %}</span>
+      <div style="min-width:0"><b class="trunc">{{ o.groom_name }}</b><small class="trunc">&amp; {{ o.bride_name }}</small></div>
+      {% else %}
+      <span class="avatar">{{ o.congregant.initials }}</span>
+      <div style="min-width:0"><b class="trunc">{{ o.congregant.full_name }}</b><small>{{ o.register_no|default:"No register no." }}</small></div>
+      {% endif %}
+    </div>
+    <div>{{ o.date|date:"j M Y" }}</div>
+    <div class="hide-sm trunc">{{ o.place }}</div>
+    <div class="hide-sm trunc muted">{{ o.minister }}</div>
+    <div class="hide-sm"><span class="badge badge-blue">{{ o.certificate_no }}</span></div>
+    <div class="hide-sm">
+      {% if user|can:"certificates.view" %}<a class="btn btn-ghost btn-icon" href="{% url 'sacraments:certificate' cfg.key o.pk %}" target="_blank" rel="noopener" aria-label="Print certificate" onclick="event.stopPropagation()">{% icon "printer" 16 %}</a>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% include "partials/pager.html" with pager_url=list_url pager_target="#crud-list" pager_form="#crud-filters" %}
+  {% else %}
+  <div class="empty"><b>No {{ cfg.plural }} recorded</b>Use Add {{ cfg.label }} to record the first one.</div>
+  {% endif %}
+</div>

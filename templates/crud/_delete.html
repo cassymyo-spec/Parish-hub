@@ -1,0 +1,15 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Delete {{ cfg.label }}{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="confirm">
+    <div class="ic">{% icon "alert" 20 %}</div>
+    <div><b>Delete {{ obj }}?</b><p>This removes the record permanently. {{ cfg.delete_note }}</p></div>
+  </div>
+  <div class="modal-foot split">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-danger" type="button" hx-post="{{ action }}" hx-target="#modal-root">Delete {{ cfg.label }}</button>
+  </div>
+</div>
+{% endblock %}

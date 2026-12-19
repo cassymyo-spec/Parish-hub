@@ -1,0 +1,25 @@
+{% load ui %}
+<div class="card">
+  {% if page.object_list %}
+  <div class="row head n5">
+    <div>Family</div><div>Outstation</div><div>Section</div><div>Members</div><div></div>
+  </div>
+  {% for f in page %}
+  <div class="row n5" tabindex="0" hx-get="{% crud_url cfg 'detail' f.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
+    <div class="person">
+      <span class="avatar">{{ f.name|slice:":1"|upper }}</span>
+      <div style="min-width:0"><b class="trunc">{{ f }}</b><small>{% with h=f.head %}{% if h %}Head: {{ h.full_name }}{% else %}No head set{% endif %}{% endwith %}</small></div>
+    </div>
+    <div class="hide-sm trunc">{{ f.outstation.name|default:"Main church" }}</div>
+    <div class="hide-sm trunc muted">{{ f.section.name|default:"—" }}</div>
+    <div><span class="badge">{{ f.member_count }} member{{ f.member_count|pluralize }}</span></div>
+    <div class="hide-sm">
+      {% if user|can:"families.edit" %}<button class="btn btn-ghost btn-icon" type="button" aria-label="Edit {{ f }}" hx-get="{% crud_url cfg 'edit' f.pk %}" hx-target="#modal-root" hx-trigger="click consume">{% icon "pencil" 16 %}</button>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% include "partials/pager.html" with pager_url=list_url pager_target="#crud-list" pager_form="#crud-filters" %}
+  {% else %}
+  <div class="empty"><b>No families found</b>Add a family, then add its members from the family card.</div>
+  {% endif %}
+</div>

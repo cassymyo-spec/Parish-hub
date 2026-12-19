@@ -1,0 +1,14 @@
+{% include "people/_congregant_filters_light.html" %}
+<select class="select" name="sacrament" aria-label="Sacraments">
+  <option value="">Any sacrament</option>
+  <option value="baptised" {% if filters.sacrament == "baptised" %}selected{% endif %}>Baptised</option>
+  <option value="unbaptised" {% if filters.sacrament == "unbaptised" %}selected{% endif %}>Not baptised</option>
+  <option value="confirmed" {% if filters.sacrament == "confirmed" %}selected{% endif %}>Confirmed</option>
+  <option value="unconfirmed" {% if filters.sacrament == "unconfirmed" %}selected{% endif %}>Baptised, not confirmed</option>
+</select>
+<select class="select" name="status" aria-label="Status">
+  <option value="">Any status</option>
+  <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+  <option value="moved" {% if filters.status == "moved" %}selected{% endif %}>Moved away</option>
+  <option value="deceased" {% if filters.status == "deceased" %}selected{% endif %}>Deceased</option>
+</select>

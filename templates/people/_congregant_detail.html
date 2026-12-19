@@ -1,0 +1,68 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block size %}modal-lg{% endblock %}
+{% block title %}Congregant{% endblock %}
+{% block content %}
+<div class="modal-body">
+  <div class="person" style="margin-bottom:16px">
+    <span class="avatar avatar-lg">{{ obj.initials }}</span>
+    <div style="min-width:0">
+      <b style="font-size:16px">{{ obj.full_name }}</b>
+      <div style="margin-top:6px">
+        {% if obj.status == "active" %}<span class="badge badge-green">Active</span>{% elif obj.status == "moved" %}<span class="badge badge-amber">Moved away</span>{% else %}<span class="badge">Deceased</span>{% endif %}
+        {% if obj.relationship %}<span class="badge">{{ obj.get_relationship_display }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <dl class="kv">
+    <dt>Gender</dt><dd>{{ obj.get_gender_display|default:"Not set" }}</dd>
+    <dt>Born</dt><dd>{% if obj.date_of_birth %}{{ obj.date_of_birth|date:"j M Y" }} ({{ obj.age }} yrs){% else %}Not set{% endif %}</dd>
+    <dt>Phone</dt><dd>{{ obj.phone|default:"Not provided" }}</dd>
+    <dt>Email</dt><dd>{{ obj.email|default:"Not provided" }}</dd>
+    <dt>National ID</dt><dd>{{ obj.national_id|default:"Not provided" }}</dd>
+    <dt>Occupation</dt><dd>{{ obj.occupation|default:"Not provided" }}</dd>
+    <dt>Address</dt><dd>{{ obj.address|default:"Not provided" }}</dd>
+    <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
+    <dt>Section</dt><dd>{{ obj.section.name|default:"None" }}</dd>
+    <dt>Family</dt><dd>{% if obj.family %}{{ obj.family }}{% else %}None{% endif %}</dd>
+  </dl>
+
+  <h3 class="sub-h">Sacraments</h3>
+  <div class="sacr-list">
+    <div class="sacr">
+      <span class="ic">{% icon "droplet" 16 %}</span>
+      <div><b>Baptism</b><small>{% if baptism %}{{ baptism.date|date:"j M Y" }} · {{ baptism.place }}{% else %}Not recorded{% endif %}</small></div>
+      <div class="acts">
+        {% if baptism %}
+          {% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'baptism' baptism.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}
+        {% elif user|can:"sacraments.create" %}
+          <button class="btn btn-secondary btn-sm" hx-get="{% url 'sacraments:baptism_create' %}?congregant={{ obj.pk }}" hx-target="#modal-root">{% icon "plus" 14 %}Record</button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="sacr">
+      <span class="ic">{% icon "award" 16 %}</span>
+      <div><b>Confirmation</b><small>{% if confirmation %}{{ confirmation.date|date:"j M Y" }} · {{ confirmation.place }}{% elif baptism %}Not recorded{% else %}Baptism needed first{% endif %}</small></div>
+      <div class="acts">
+        {% if confirmation %}
+          {% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'confirmation' confirmation.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}
+        {% elif baptism and user|can:"sacraments.create" %}
+          <button class="btn btn-secondary btn-sm" hx-get="{% url 'sacraments:confirmation_create' %}?congregant={{ obj.pk }}" hx-target="#modal-root">{% icon "plus" 14 %}Record</button>
+        {% endif %}
+      </div>
+    </div>
+    {% for m in marriages %}
+    <div class="sacr">
+      <span class="ic">{% icon "heart" 16 %}</span>
+      <div><b>Marriage</b><small>{{ m.groom_name }} &amp; {{ m.bride_name }} · {{ m.date|date:"j M Y" }}</small></div>
+      <div class="acts">{% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'marriage' m.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="actions-row">
+    {% if user|can:"congregants.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
+    {% if user|can:"congregants.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}
+  </div>
+</div>
+{% endblock %}

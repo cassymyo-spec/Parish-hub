@@ -1,0 +1,6 @@
+{% load ui %}
+{% if tabs|length > 1 %}
+<nav class="tabs" aria-label="Section">
+  {% for t in tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}" {% if t.on %}aria-current="page"{% endif %}>{% icon t.icon 16 %}{{ t.label }}</a>{% endfor %}
+</nav>
+{% endif %}

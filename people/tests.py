@@ -1,0 +1,211 @@
+from datetime import date, timedelta
+
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.models import Role, User
+from core.models import Outstation, Parish
+from people.models import Congregant, Family, Section
+from sacraments.models import Baptism, Confirmation, Marriage
+
+HX = {"HTTP_HX_REQUEST": "true"}
+
+
+class Base(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.parish = Parish.objects.create(name="St Paul's", diocese="Mutare")
+        cls.other_parish = Parish.objects.create(name="Other")
+        cls.bvi = Outstation.objects.create(parish=cls.parish, name="Bvirindi")
+        cls.luke = Outstation.objects.create(parish=cls.parish, name="St Luke")
+
+        def make(email, role, outs=()):
+            u = User.objects.create_user(email, "pw-Strong-123", first_name="T", last_name=role, parish=cls.parish, role=Role.objects.get(name=role))
+            u.outstations.set(outs)
+            return u
+
+        cls.admin = make("a@t.test", "Parish Admin")
+        cls.readonly = make("r@t.test", "Read only")
+        cls.leader = make("l@t.test", "Outstation Leader", [cls.bvi])
+        cls.section = Section.objects.create(parish=cls.parish, name="St Anne", outstation=cls.bvi)
+        cls.family = Family.objects.create(parish=cls.parish, name="Chari", outstation=cls.bvi, section=cls.section)
+        cls.edmore = cls.person("Edmore", "Chari", cls.bvi, family=cls.family, relationship="head", gender="M")
+        cls.nomsa = cls.person("Nomsa", "Nyathi", cls.luke, gender="F")
+
+    @classmethod
+    def person(cls, first, last, station=None, **kw):
+        return Congregant.objects.create(parish=cls.parish, first_name=first, last_name=last, outstation=station, **kw)
+
+    def login(self, user):
+        self.client.force_login(user)
+
+
+class CongregantTests(Base):
+    def test_create_via_modal(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("people:congregant_create"), {
+            "first_name": "Kudzai", "last_name": "Chari", "gender": "F", "status": "active",
+            "family": self.family.pk, "relationship": "child", "outstation": self.bvi.pk,
+        }, **HX)
+        self.assertEqual(resp.status_code, 204)
+        c = Congregant.objects.get(first_name="Kudzai")
+        self.assertEqual(c.parish, self.parish)
+
+    def test_future_birth_date_rejected(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("people:congregant_create"), {
+            "first_name": "X", "last_name": "Y", "status": "active", "date_of_birth": (date.today() + timedelta(days=3)).isoformat(),
+        }, **HX)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "cannot be in the future")
+
+    def test_only_one_head_per_family(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("people:congregant_create"), {
+            "first_name": "Second", "last_name": "Chari", "status": "active", "family": self.family.pk, "relationship": "head",
+        }, **HX)
+        self.assertContains(resp, "already head of this family")
+
+    def test_read_only_can_list_but_not_create(self):
+        self.login(self.readonly)
+        self.assertEqual(self.client.get(reverse("people:congregant_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("people:congregant_create")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("people:congregant_delete", args=[self.edmore.pk])).status_code, 403)
+
+    def test_outstation_leader_only_sees_own_outstation(self):
+        self.login(self.leader)
+        html = self.client.get(reverse("people:congregant_list")).content.decode()
+        self.assertIn("Edmore", html)
+        self.assertNotIn("Nomsa", html)
+        self.assertEqual(self.client.get(reverse("people:congregant_detail", args=[self.nomsa.pk]), **HX).status_code, 404)
+
+    def test_other_parish_records_are_invisible(self):
+        stranger = Congregant.objects.create(parish=self.other_parish, first_name="Out", last_name="Sider")
+        self.login(self.admin)
+        self.assertEqual(self.client.get(reverse("people:congregant_detail", args=[stranger.pk]), **HX).status_code, 404)
+
+    def test_search_and_sacrament_filter(self):
+        Baptism.objects.create(parish=self.parish, congregant=self.edmore, date=date(1970, 1, 1), place="P", minister="Fr")
+        self.login(self.admin)
+        url = reverse("people:congregant_list")
+        html = self.client.get(url, {"q": "nyathi"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="crud-list").content.decode()
+        self.assertIn("Nomsa", html)
+        self.assertNotIn("Edmore", html)
+        html = self.client.get(url, {"sacrament": "baptised"}, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="crud-list").content.decode()
+        self.assertIn("Edmore", html)
+        self.assertNotIn("Nomsa", html)
+
+    def test_cannot_delete_person_with_sacrament(self):
+        Baptism.objects.create(parish=self.parish, congregant=self.edmore, date=date(1970, 1, 1), place="P", minister="Fr")
+        self.login(self.admin)
+        self.client.post(reverse("people:congregant_delete", args=[self.edmore.pk]), **HX)
+        self.assertTrue(Congregant.objects.filter(pk=self.edmore.pk).exists())
+
+    def test_family_add_member_prefills(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("people:congregant_create"), {"family": self.family.pk}, **HX).content.decode()
+        self.assertIn('value="Chari"', html)
+
+    def test_duplicate_section_name_rejected(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("people:section_create"), {"name": "st anne"}, **HX)
+        self.assertContains(resp, "already exists")
+
+    def test_deleting_family_keeps_members(self):
+        self.login(self.admin)
+        self.client.post(reverse("people:family_delete", args=[self.family.pk]), **HX)
+        self.edmore.refresh_from_db()
+        self.assertIsNone(self.edmore.family)
+
+
+class SacramentTests(Base):
+    def baptise(self, person, **extra):
+        data = {"congregant": person.pk, "date": "2020-05-01", "place": "St Paul's", "minister": "Fr Moyo"}
+        data.update(extra)
+        return self.client.post(reverse("sacraments:baptism_create"), data, **HX)
+
+    def test_baptism_gets_sequential_certificate_numbers(self):
+        self.login(self.admin)
+        self.assertEqual(self.baptise(self.edmore).status_code, 204)
+        self.assertEqual(self.baptise(self.nomsa).status_code, 204)
+        numbers = sorted(Baptism.objects.values_list("certificate_no", flat=True))
+        self.assertEqual(numbers, ["BAP-2020-0001", "BAP-2020-0002"])
+
+    def test_person_cannot_be_baptised_twice(self):
+        self.login(self.admin)
+        self.baptise(self.edmore)
+        resp = self.baptise(self.edmore)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Baptism.objects.filter(congregant=self.edmore).count(), 1)
+
+    def test_baptism_before_birth_rejected(self):
+        Congregant.objects.filter(pk=self.edmore.pk).update(date_of_birth=date(2021, 1, 1))
+        self.login(self.admin)
+        self.assertContains(self.baptise(self.edmore), "before the date of birth")
+
+    def test_future_date_rejected(self):
+        self.login(self.admin)
+        self.assertContains(self.baptise(self.edmore, date=(date.today() + timedelta(days=2)).isoformat()), "cannot be in the future")
+
+    def test_confirmation_requires_baptism_and_order(self):
+        self.login(self.admin)
+        url = reverse("sacraments:confirmation_create")
+        resp = self.client.post(url, {"congregant": self.edmore.pk, "date": "2021-01-01", "place": "P", "minister": "Bp"}, **HX)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Confirmation.objects.exists())
+        self.baptise(self.edmore)
+        resp = self.client.post(url, {"congregant": self.edmore.pk, "date": "2019-01-01", "place": "P", "minister": "Bp"}, **HX)
+        self.assertContains(resp, "before baptism")
+        resp = self.client.post(url, {"congregant": self.edmore.pk, "date": "2021-01-01", "place": "P", "minister": "Bp"}, **HX)
+        self.assertEqual(resp.status_code, 204)
+        self.assertTrue(Confirmation.objects.get().certificate_no.startswith("CON-2021-"))
+
+    def test_marriage_with_outside_spouse(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("sacraments:marriage_create"), {
+            "groom": self.edmore.pk, "bride_name": "Visitor Smith", "date": "2022-08-01", "place": "P", "minister": "Fr",
+        }, **HX)
+        self.assertEqual(resp.status_code, 204)
+        m = Marriage.objects.get()
+        self.assertEqual((m.groom_name, m.bride_name), ("Edmore Chari", "Visitor Smith"))
+
+    def test_marriage_needs_both_spouses(self):
+        self.login(self.admin)
+        resp = self.client.post(reverse("sacraments:marriage_create"), {"groom": self.edmore.pk, "date": "2022-08-01", "place": "P", "minister": "Fr"}, **HX)
+        self.assertContains(resp, "Choose the bride")
+
+    def test_certificate_page_renders_and_is_logged(self):
+        self.login(self.admin)
+        self.baptise(self.edmore)
+        b = Baptism.objects.get()
+        resp = self.client.get(reverse("sacraments:certificate", args=["baptism", b.pk]))
+        self.assertContains(resp, "Certificate of Baptism")
+        self.assertContains(resp, "Edmore Chari")
+        from accounts.models import ActivityLog
+        self.assertTrue(ActivityLog.objects.filter(action="printed", target_label=b.certificate_no).exists())
+
+    def test_certificate_unknown_kind_404_and_scoped(self):
+        self.login(self.admin)
+        self.assertEqual(self.client.get(reverse("sacraments:certificate", args=["funeral", self.edmore.pk])).status_code, 404)
+
+    def test_outstation_leader_cannot_open_other_outstation_certificate(self):
+        self.login(self.admin)
+        self.baptise(self.nomsa)
+        b = Baptism.objects.get()
+        self.login(self.leader)
+        self.assertEqual(self.client.get(reverse("sacraments:certificate", args=["baptism", b.pk])).status_code, 404)
+
+    def test_form_only_lists_unbaptised_people(self):
+        self.login(self.admin)
+        self.baptise(self.edmore)
+        html = self.client.get(reverse("sacraments:baptism_create"), **HX).content.decode()
+        self.assertIn("Nomsa Nyathi", html)
+        self.assertNotIn("Edmore Chari", html)
+
+    def test_tabs_and_nav(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("sacraments:marriage_list")).content.decode()
+        self.assertIn("Baptisms", html)
+        self.assertIn("Confirmations", html)
+        sidebar = html.split('<nav class="nav"')[1].split("</nav>")[0]
+        self.assertIn(">Sacraments<", sidebar)

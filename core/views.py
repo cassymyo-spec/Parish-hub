@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from accounts.models import ActivityLog, User
@@ -31,6 +32,17 @@ def dashboard(request):
             inactive=Count("pk", filter=Q(is_active=False)),
         )
     parish = current_parish(user)
+    if parish and user.can("congregants.view"):
+        from people.models import Family
+        from people.views import congregant_qs
+        from sacraments.models import Baptism
+
+        people = congregant_qs(user, parish)
+        ctx["people_stats"] = {
+            "congregants": people.count(),
+            "families": Family.objects.filter(parish=parish).count(),
+            "baptisms": Baptism.objects.filter(parish=parish, date__year=timezone.localdate().year).count(),
+        }
     ctx["outstation_count"] = parish.outstations.filter(is_active=True).count() if parish else 0
     if user.can("logs.view"):
         logs = ActivityLog.objects.select_related("actor")
