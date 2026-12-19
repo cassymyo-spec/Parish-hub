@@ -9,6 +9,12 @@
     <div style="min-width:0">
       <p class="profile-kicker">Congregant profile</p><h2>{{ obj.full_name }}</h2>
       <div style="margin-top:6px">
+        {% if obj.phone %}
+          <div class="profile-contact-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <a class="btn btn-secondary btn-sm" href="tel:{{ obj.phone|urlencode }}" aria-label="Call {{ obj.full_name }}" title="Call">{% icon "phone" 17 %}</a>
+            <a class="btn btn-secondary btn-sm" href="https://wa.me/{{ obj.phone|whatsapp_number }}" target="_blank" rel="noopener noreferrer" aria-label="Message {{ obj.full_name }} on WhatsApp" title="WhatsApp">{% icon "message-circle" 17 %}</a>
+          </div>
+        {% endif %}
         {% if obj.status == "active" %}<span class="badge badge-green">Active</span>{% elif obj.status == "moved" %}<span class="badge badge-amber">Moved away</span>{% else %}<span class="badge">Deceased</span>{% endif %}
         {% if obj.relationship %}<span class="badge">{{ obj.get_relationship_display }}</span>{% endif %}
       </div>
