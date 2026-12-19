@@ -27,18 +27,20 @@
       </div>
     </div>
     <nav class="nav" aria-label="Main">
+      <div class="nav-caption">WORKSPACE</div>
       {% for item in nav_items %}
-        <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}">{% icon item.icon 18 %}<span>{{ item.label }}</span></a>
+        <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}">{% icon item.icon 18 %}<span>{{ item.label }}</span>{% if item.active %}<i class="nav-active-mark"></i>{% endif %}</a>
       {% endfor %}
     </nav>
+    <div class="sidebar-bottom"><div class="sidebar-note"><span class="sidebar-note-icon">{% icon "heart-handshake" 17 %}</span><div><b>Built for your parish</b><small>One place for your community.</small></div></div><div class="sidebar-version">PARISH HUB <span>•</span> WORKSPACE</div></div>
   </aside>
   <div class="scrim" data-menu></div>
   <div class="main">
     <header class="topbar">
       <button class="btn btn-ghost btn-icon menu-btn" type="button" data-menu aria-label="Open menu">{% icon "menu" 20 %}</button>
-      <strong class="top-brand">Parish Hub</strong>
+      <strong class="top-brand">Parish Hub <span> / Overview</span></strong>
       <span class="spacer"></span>
-      <span class="offline-pill" role="status"><span class="dot"></span><span data-conn-label>Offline</span></span>
+      <span class="offline-pill" role="status"><span class="dot"></span><span data-conn-label>Checking connection</span></span>
       <div class="usermenu" data-usermenu>
         <button class="user-btn" type="button" data-user-toggle aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">
           <span class="avatar">{{ user.initials }}</span><span class="u-name">{{ user.first_name }}</span>{% icon "chevron-down" 16 %}

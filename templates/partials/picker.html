@@ -1,9 +1,16 @@
-{% load ui %}
-<div class="field">
+<div class="field picker-field" data-picker data-mode="{% if field.field.widget.input_type == 'radio' %}single{% else %}multiple{% endif %}">
   <span class="label">{{ field.label }}</span>
-  <div class="chips">
-    {% for opt in field %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
-    {% if add %}<button type="button" class="chip-btn chip-add {% if add.value %}is-on{% endif %}" data-add-toggle="#add-{{ field.html_name }}" data-clear="{{ field.html_name }}">{% icon "plus" 14 %}New {{ field.field.add_label }}</button>{% endif %}
+  <div class="picker-control" data-picker-control>
+    <div class="picker-values" data-picker-values></div>
+    <input class="picker-search" type="text" autocomplete="off" spellcheck="false" placeholder="Search and select…" aria-label="Search {{ field.label }}" data-picker-search>
+    <span class="picker-caret" aria-hidden="true">⌄</span>
+  </div>
+  <div class="picker-menu" data-picker-menu hidden>
+    <div class="picker-options" data-picker-options>
+      {% for opt in field %}<label class="picker-option" data-picker-option>{{ opt.tag }}<span>{{ opt.choice_label }}</span><span class="picker-option-check" aria-hidden="true">✓</span></label>{% endfor %}
+    </div>
+    <p class="picker-empty" data-picker-empty hidden>No matches found.</p>
+    {% if add %}<button type="button" class="picker-create" data-add-toggle="#add-{{ field.html_name }}" data-clear="{{ field.html_name }}">＋ Add a new {{ field.field.add_label }}</button>{% endif %}
   </div>
   {% for error in field.errors %}<p class="err">{{ error }}</p>{% endfor %}
   {% if field.help_text and not nohelp %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}

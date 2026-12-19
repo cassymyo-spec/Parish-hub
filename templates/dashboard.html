@@ -1,77 +1,106 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Dashboard · Parish Hub{% endblock %}
+{% block title %}Overview · Parish Hub{% endblock %}
 {% block content %}
-<section class="dash-welcome">
-  <div>
-    <div class="dash-eyebrow">{% now "l, j F Y" %}</div>
-    <h1>Good day, {{ user.first_name|default:"there" }} <span aria-hidden="true">✦</span></h1>
-    <p>{% if current_parish %}Here’s what’s happening at <strong>{{ current_parish.name }}</strong>{% if current_parish.diocese %} · {{ current_parish.diocese }} Diocese{% endif %}.{% else %}Set up your parish to get started.{% endif %}</p>
+<section class="dash-intro">
+  <div class="dash-intro-copy">
+    <div class="eyebrow"><span class="eyebrow-line"></span> PARISH OVERVIEW <span class="eyebrow-date">{% now "l, j F Y" %}</span></div>
+    <h1>Good day, {{ user.first_name|default:user.username }}<span class="greeting-dot">.</span></h1>
+    <p>{% if current_parish %}Here’s what’s happening across <strong>{{ current_parish.name }}</strong>.{% else %}Your parish workspace, ready to be set up.{% endif %}</p>
   </div>
-  {% if user|can:"users.create" %}
-    <a class="btn btn-primary dash-primary" href="{% url 'accounts:user_create' %}" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %} Add user</a>
-  {% endif %}
+  <div class="dash-intro-actions">
+    {% if user|can:"users.create" %}<button class="btn btn-primary dash-add" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %} Add user</button>{% endif %}
+    {% if user|can:"parish.edit" %}<a class="dash-text-link" href="{% url 'core:parish' %}">Parish settings {% icon "arrow-up-right" 14 %}</a>{% endif %}
+  </div>
 </section>
 
 {% if not current_parish and user|can:"parish.edit" %}
-  <section class="dash-empty card">
-    <div class="dash-empty-icon">{% icon "church" 24 %}</div>
-    <div><h2>Your parish workspace is ready</h2><p>Create your parish, then add its outstations and people. Your records and activity will appear here.</p></div>
-    <a class="btn btn-primary" href="{% url 'core:parish' %}">Set up parish {% icon "chevron-right" 15 %}</a>
-  </section>
+<section class="setup-panel">
+  <div class="setup-icon">{% icon "church" 25 %}</div>
+  <div><span class="section-kicker">LET’S GET STARTED</span><h2>Your parish workspace starts here.</h2><p>Create your parish profile, then add outstations, people and sacramental records.</p></div>
+  <a class="btn btn-primary" href="{% url 'core:parish' %}">Set up parish {% icon "arrow-right" 16 %}</a>
+</section>
 {% else %}
-  <section class="dash-section">
-    <div class="dash-section-head"><div><h2>At a glance</h2><p>A quick overview of your parish records.</p></div></div>
-    <div class="dash-metrics">
-      {% if people_stats %}
-      <a class="dash-metric metric-blue" href="{% url 'people:congregant_list' %}">
-        <span class="metric-icon">{% icon "users-round" 19 %}</span><span class="metric-label">Congregants</span><strong>{{ people_stats.congregants|default:0 }}</strong><span class="metric-foot">People registered <span>{% icon "chevron-right" 13 %}</span></span>
-      </a>
-      <a class="dash-metric metric-violet" href="{% url 'people:family_list' %}">
-        <span class="metric-icon">{% icon "home" 19 %}</span><span class="metric-label">Families</span><strong>{{ people_stats.families|default:0 }}</strong><span class="metric-foot">Family records <span>{% icon "chevron-right" 13 %}</span></span>
-      </a>
-      <a class="dash-metric metric-amber" href="{% url 'sacraments:baptism_list' %}">
-        <span class="metric-icon">{% icon "droplet" 19 %}</span><span class="metric-label">Baptisms this year</span><strong>{{ people_stats.baptisms|default:0 }}</strong><span class="metric-foot">Sacramental records <span>{% icon "chevron-right" 13 %}</span></span>
-      </a>
-      {% endif %}
-      {% if stats %}
-      <a class="dash-metric metric-green" href="{% url 'accounts:user_list' %}">
-        <span class="metric-icon">{% icon "users" 19 %}</span><span class="metric-label">System users</span><strong>{{ stats.total|default:0 }}</strong><span class="metric-foot">{{ stats.clergy|default:0 }} clergy · {{ stats.lay|default:0 }} lay</span>
-      </a>
-      {% endif %}
-      <a class="dash-metric metric-slate" href="{% url 'core:parish' %}">
-        <span class="metric-icon">{% icon "map-pin" 19 %}</span><span class="metric-label">Outstations</span><strong>{{ outstation_count|default:0 }}</strong><span class="metric-foot">Active locations</span>
-      </a>
-    </div>
-  </section>
+<div class="section-heading"><div><span class="section-kicker">AT A GLANCE</span><h2>Your parish in numbers</h2></div><span class="section-note">Live records · Updated automatically</span></div>
+<section class="metric-grid">
+  {% if people_stats %}
+  <article class="metric-card metric-featured"><div class="metric-top"><span class="metric-label">Registered congregants</span><span class="metric-icon">{% icon "users-round" 18 %}</span></div><div class="metric-value">{{ people_stats.congregants|default:0 }}</div><div class="metric-foot"><span class="metric-foot-dot"></span> People in your parish register</div><div class="metric-watermark">{% icon "users-round" 76 %}</div></article>
+  <article class="metric-card"><div class="metric-top"><span class="metric-label">Families</span><span class="metric-icon tone-sand">{% icon "house" 18 %}</span></div><div class="metric-value">{{ people_stats.families|default:0 }}</div><div class="metric-foot">Family records on file</div></article>
+  <article class="metric-card"><div class="metric-top"><span class="metric-label">Baptisms this year</span><span class="metric-icon tone-lilac">{% icon "droplets" 18 %}</span></div><div class="metric-value">{{ people_stats.baptisms|default:0 }}</div><div class="metric-foot">Sacramental register · {% now "Y" %}</div></article>
+  {% endif %}
+  {% if stats %}
+  <article class="metric-card"><div class="metric-top"><span class="metric-label">System users</span><span class="metric-icon tone-blue">{% icon "user-round-check" 18 %}</span></div><div class="metric-value">{{ stats.total|default:0 }}</div><div class="metric-foot">{{ stats.clergy|default:0 }} clergy <span class="foot-separator">·</span> {{ stats.lay|default:0 }} lay users</div></article>
+  {% endif %}
+  <article class="metric-card"><div class="metric-top"><span class="metric-label">Outstations</span><span class="metric-icon tone-sage">{% icon "map-pin" 18 %}</span></div><div class="metric-value">{{ outstation_count|default:0 }}</div><div class="metric-foot">Active parish locations</div></article>
+</section>
 
-  <div class="dash-lower">
-    <section class="dash-panel card">
-      <div class="dash-panel-head"><div><h2>Recent activity</h2><p>Latest updates across your workspace.</p></div>{% if user|can:"logs.view" %}<a href="{% url 'accounts:log_list' %}">View all {% icon "chevron-right" 14 %}</a>{% endif %}</div>
-      {% if recent %}
-      <div class="dash-activity">
-        {% for log in recent %}
-        <div class="dash-activity-row">
-          <span class="activity-avatar">{{ log.actor.initials|default:"?" }}</span>
-          <div class="activity-copy"><div><strong>{{ log.actor.full_name|default:"System" }}</strong> {{ log.get_action_display|lower }} <b>{{ log.target_label }}</b></div><small>{{ log.target_type }}{% if log.detail %} · {{ log.detail }}{% endif %}</small></div>
-          <time>{{ log.created_at|date:"j M" }}<span>{{ log.created_at|date:"H:i" }}</span></time>
-        </div>
+<section class="dashboard-columns">
+  <article class="surface-panel growth-panel">
+    <div class="panel-heading"><div><span class="section-kicker">CONGREGATION</span><h2>Membership activity</h2><p>New congregant registrations over the last six months</p></div><span class="panel-icon">{% icon "chart-no-axes-column-increasing" 19 %}</span></div>
+    {% if growth_months %}
+    <div class="growth-chart" role="img" aria-label="Monthly new congregant registrations">
+      <div class="chart-gridlines"><span></span><span></span><span></span><span></span></div>
+      <div class="chart-bars">
+        {% for month in growth_months %}
+        <div class="chart-column"><div class="chart-bar-track"><div class="chart-bar {% if forloop.last %}is-current{% endif %}" style="height:{% if month.value %}{% widthratio month.value growth_max 100 %}{% else %}3{% endif %}%"></div></div><span class="chart-value">{{ month.value }}</span><span class="chart-label">{{ month.label }}</span></div>
         {% endfor %}
       </div>
-      {% else %}
-      <div class="dash-no-activity"><span>{% icon "history" 22 %}</span><b>No activity yet</b><p>When records are created or updated, you’ll see them here.</p></div>
-      {% endif %}
-    </section>
+    </div>
+    <div class="chart-caption"><span><i class="legend-dot"></i> New registrations</span><span>Based on parish records</span></div>
+    {% else %}<div class="chart-empty">Registration activity will appear here as congregants are added.</div>{% endif %}
+  </article>
 
-    <aside class="dash-panel dash-shortcuts card">
-      <div class="dash-panel-head"><div><h2>Quick access</h2><p>Jump into your daily work.</p></div></div>
-      <div class="dash-shortcut-list">
-        {% if user|can:"congregants.view" %}<a href="{% url 'people:congregant_list' %}"><span class="shortcut-icon shortcut-blue">{% icon "users-round" 17 %}</span><span><b>Congregants</b><small>Manage parish members</small></span>{% icon "chevron-right" 16 %}</a>{% endif %}
-        {% if user|can:"sacraments.view" %}<a href="{% url 'sacraments:baptism_list' %}"><span class="shortcut-icon shortcut-amber">{% icon "book-open" 17 %}</span><span><b>Sacraments</b><small>View registers and records</small></span>{% icon "chevron-right" 16 %}</a>{% endif %}
-        {% if user|can:"parish.view" %}<a href="{% url 'core:parish' %}"><span class="shortcut-icon shortcut-green">{% icon "church" 17 %}</span><span><b>Parish setup</b><small>Parish and outstations</small></span>{% icon "chevron-right" 16 %}</a>{% endif %}
-        {% if user|can:"users.view" %}<a href="{% url 'accounts:user_list' %}"><span class="shortcut-icon shortcut-violet">{% icon "shield-check" 17 %}</span><span><b>User management</b><small>People and access roles</small></span>{% icon "chevron-right" 16 %}</a>{% endif %}
+  <article class="surface-panel shortcuts-panel">
+    <div class="panel-heading"><div><span class="section-kicker">WORKSPACE</span><h2>Quick access</h2><p>Go straight to the work that matters.</p></div></div>
+    <div class="shortcut-list">
+      {% if user|can:"congregants.view" %}<a class="shortcut" href="{% url 'people:congregant_list' %}"><span class="shortcut-icon">{% icon "users" 18 %}</span><span><b>Congregants</b><small>People and family records</small></span>{% icon "arrow-up-right" 16 %}</a>{% endif %}
+      {% if user|can:"sacraments.view" %}<a class="shortcut" href="{% url 'sacraments:baptism_list' %}"><span class="shortcut-icon shortcut-amber">{% icon "book-open" 18 %}</span><span><b>Sacramental registers</b><small>Baptism and other records</small></span>{% icon "arrow-up-right" 16 %}</a>{% endif %}
+      {% if user|can:"users.view" %}<a class="shortcut" href="{% url 'accounts:user_list' %}"><span class="shortcut-icon shortcut-blue">{% icon "shield-check" 18 %}</span><span><b>Manage users</b><small>Roles and access</small></span>{% icon "arrow-up-right" 16 %}</a>{% endif %}
+      {% if user|can:"parish.view" %}<a class="shortcut" href="{% url 'core:parish' %}"><span class="shortcut-icon shortcut-sand">{% icon "church" 18 %}</span><span><b>Parish & outstations</b><small>Locations and details</small></span>{% icon "arrow-up-right" 16 %}</a>{% endif %}
+    </div>
+  </article>
+</section>
+
+{% if people_stats %}
+<section class="demographics-section">
+  <div class="section-heading demographics-heading"><div><span class="section-kicker">KNOW YOUR COMMUNITY</span><h2>Congregation demographics</h2><p>A clearer picture of the people who make up your parish.</p></div><span class="demographics-total"><strong>{{ demographic_total }}</strong><small>people in register</small></span></div>
+  <div class="demographics-grid">
+    <article class="surface-panel demographic-panel gender-panel">
+      <div class="panel-heading"><div><span class="section-kicker">GENDER PROFILE</span><h2>Who’s in your parish</h2><p>Based on recorded congregant details.</p></div><span class="panel-icon">{% icon "users-round" 19 %}</span></div>
+      <div class="gender-summary">
+        {% for item in gender_demographics %}
+        <div class="gender-stat"><span class="gender-marker gender-{{ item.key }}"></span><div class="gender-stat-copy"><b>{{ item.value }}</b><span>{{ item.label }}</span></div><strong>{{ item.percent }}%</strong></div>
+        {% endfor %}
       </div>
-    </aside>
+      <div class="gender-composition" role="img" aria-label="Gender distribution: {{ gender_demographics.0.value }} women, {{ gender_demographics.1.value }} men, {{ gender_demographics.2.value }} not specified">
+        {% for item in gender_demographics %}<span class="gender-segment gender-{{ item.key }}" style="width:{{ item.percent }}%"></span>{% endfor %}
+      </div>
+      <div class="demographic-footnote">Unspecified values are kept visible rather than assumed.</div>
+    </article>
+
+    <article class="surface-panel demographic-panel age-panel">
+      <div class="panel-heading"><div><span class="section-kicker">AGE PROFILE</span><h2>Generations at a glance</h2><p>Age calculated from dates of birth on record.</p></div><span class="panel-icon">{% icon "chart-no-axes-combined" 19 %}</span></div>
+      <div class="age-list">
+        {% for item in age_demographics %}
+        <div class="age-row"><div class="age-row-label"><span>{{ item.label }}</span><b>{{ item.value }}</b></div><div class="age-track"><span class="age-fill {% if forloop.last %}age-fill-muted{% endif %}" style="width:{% widthratio item.value age_demographic_max 100 %}%"></span></div></div>
+        {% endfor %}
+      </div>
+      <div class="demographic-footnote">Age bands use completed years; missing birth dates are shown as not recorded.</div>
+    </article>
   </div>
+</section>
 {% endif %}
+
+{% if recent %}
+<section class="surface-panel activity-panel">
+  <div class="panel-heading activity-heading"><div><span class="section-kicker">THE LATEST</span><h2>Recent activity</h2><p>A running record of what’s been happening in your workspace.</p></div>{% if user|can:"logs.view" %}<a class="dash-text-link" href="{% url 'accounts:log_list' %}">View activity log {% icon "arrow-right" 14 %}</a>{% endif %}</div>
+  <div class="activity-list">
+    {% for log in recent %}
+    <div class="activity-row"><span class="activity-avatar">{{ log.actor.initials|default:"PH" }}</span><div class="activity-copy"><div><strong>{{ log.actor.full_name|default:"System" }}</strong> {{ log.get_action_display|lower }} <b>{{ log.target_label }}</b></div><small>{{ log.target_type }}{% if log.detail %} <span>·</span> {{ log.detail }}{% endif %}</small></div><time>{{ log.created_at|date:"j M · H:i" }}</time></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endif %}
+<div class="dashboard-footer"><span>PARISH HUB</span><span>Care for the community. Clarity for the parish.</span></div>
 {% endblock %}

@@ -25,18 +25,15 @@
       <label><input type="radio" name="is_clergy" value="true" {% if form.is_clergy.value %}checked{% endif %}>Clergy</label>
     </div>
     <div data-when="clergy" {% if not form.is_clergy.value %}hidden{% endif %}>
-      <span class="label">Clergy title</span>
-      <div class="chips">
-        {% for opt in form.clergy_title %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
-      </div>
-      {% for error in form.clergy_title.errors %}<p class="err">{{ error }}</p>{% endfor %}
+      {% include "partials/picker.html" with field=form.clergy_title %}
     </div>
     <div data-when="lay" {% if form.is_clergy.value %}hidden{% endif %}>
       <label class="label" for="{{ form.position.id_for_label }}">Position</label>
       {{ form.position }}
-      <div class="chips">
-        {% for s in form.position_suggestions %}<button type="button" class="chip-btn {% if form.position.value == s %}is-on{% endif %}" data-fill="#{{ form.position.id_for_label }}" data-value="{{ s }}">{{ s }}</button>{% endfor %}
-      </div>
+      <datalist id="position-suggestions">
+        {% for s in form.position_suggestions %}<option value="{{ s }}"></option>{% endfor %}
+      </datalist>
+      
       {% for error in form.position.errors %}<p class="err">{{ error }}</p>{% endfor %}
     </div>
   </section>
@@ -44,11 +41,8 @@
   <section class="form-section">
     <h3>Access</h3>
     <div class="field">
-      <span class="label">Role</span>
-      <div class="chips">
-        {% for opt in form.role %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
-        {% if form.can_create_role %}<button type="button" class="chip-btn chip-add {% if form.new_role_name.value %}is-on{% endif %}" data-new-role>{% icon "plus" 14 %}New role</button>{% endif %}
-      </div>
+      {% include "partials/picker.html" with field=form.role %}
+      {% if form.can_create_role %}<button type="button" class="picker-create picker-create-inline" data-new-role>＋ Create a new role</button>{% endif %}
       {% for error in form.role.errors %}<p class="err">{{ error }}</p>{% endfor %}
       {% if form.can_create_role %}
       <div id="new-role-box" class="inline-box" {% if not form.new_role_name.value and not form.new_role_name.errors and not form.new_role_from.errors %}hidden{% endif %}>
@@ -62,11 +56,8 @@
     </div>
 
     <div class="field">
-      <span class="label">Outstations</span>
       {% if form.outstations.field.queryset %}
-      <div class="chips">
-        {% for opt in form.outstations %}<label class="chip-check">{{ opt.tag }}<span>{{ opt.choice_label }}</span></label>{% endfor %}
-      </div>
+      {% include "partials/picker.html" with field=form.outstations %}
       <p class="hint" style="margin-top:8px">Leave empty to give access to every outstation.</p>
       {% else %}
       <p class="hint">No outstations yet. Add them on the Parish page.</p>

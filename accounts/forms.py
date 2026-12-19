@@ -137,6 +137,7 @@ class UserForm(StyledMixin, forms.ModelForm):
         self.fields["clergy_title"].required = False
         self.fields["position"].widget.attrs["placeholder"] = "Pick one or type a new position"
         self.fields["position"].widget.attrs["autocomplete"] = "off"
+        self.fields["position"].widget.attrs["list"] = "position-suggestions"
         self.fields["outstations"].queryset = (
             Outstation.objects.filter(parish=parish, is_active=True) if parish else Outstation.objects.none()
         )

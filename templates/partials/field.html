@@ -1,4 +1,4 @@
-{% load ui %}{% if field.field.widget.input_type == "radio" %}
+{% load ui %}{% if field.field.widget.input_type == "radio" or field.field.widget.allow_multiple_selected %}
 {% include "partials/picker.html" with add=field|add_field %}
 {% else %}
 <div class="field">

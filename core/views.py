@@ -1,7 +1,10 @@
 import json
+import calendar
+from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
@@ -33,7 +36,7 @@ def dashboard(request):
         )
     parish = current_parish(user)
     if parish and user.can("congregants.view"):
-        from people.models import Family
+        from people.models import Family, Congregant
         from people.views import congregant_qs
         from sacraments.models import Baptism
 
@@ -43,6 +46,66 @@ def dashboard(request):
             "families": Family.objects.filter(parish=parish).count(),
             "baptisms": Baptism.objects.filter(parish=parish, date__year=timezone.localdate().year).count(),
         }
+
+        # Demographics are calculated from the same permission-scoped queryset
+        # used for the parish register; no sample or fabricated figures.
+        demographic_total = people.count()
+        gender_counts = people.aggregate(
+            male=Count("pk", filter=Q(gender="M")),
+            female=Count("pk", filter=Q(gender="F")),
+        )
+        gender_counts["unspecified"] = max(0, demographic_total - gender_counts["male"] - gender_counts["female"])
+        ctx["demographic_total"] = demographic_total
+        ctx["gender_demographics"] = [
+            {"label": "Women", "value": gender_counts["female"], "key": "female", "percent": round(gender_counts["female"] * 100 / demographic_total) if demographic_total else 0},
+            {"label": "Men", "value": gender_counts["male"], "key": "male", "percent": round(gender_counts["male"] * 100 / demographic_total) if demographic_total else 0},
+            {"label": "Not specified", "value": gender_counts["unspecified"], "key": "unspecified", "percent": round(gender_counts["unspecified"] * 100 / demographic_total) if demographic_total else 0},
+        ]
+
+        today = timezone.localdate()
+        def years_ago(years):
+            try:
+                return today.replace(year=today.year - years)
+            except ValueError:  # 29 February in a non-leap year
+                return today.replace(year=today.year - years, day=28)
+
+        age_13, age_18, age_36, age_60 = (years_ago(n) for n in (13, 18, 36, 60))
+        age_bands = [
+            ("0–12", Q(date_of_birth__gt=age_13)),
+            ("13–17", Q(date_of_birth__lte=age_13, date_of_birth__gt=age_18)),
+            ("18–35", Q(date_of_birth__lte=age_18, date_of_birth__gt=age_36)),
+            ("36–59", Q(date_of_birth__lte=age_36, date_of_birth__gt=age_60)),
+            ("60+", Q(date_of_birth__lte=age_60)),
+        ]
+        age_demographics = []
+        for label, condition in age_bands:
+            value = people.filter(date_of_birth__isnull=False).filter(condition).count()
+            age_demographics.append({"label": label, "value": value, "percent": round(value * 100 / demographic_total) if demographic_total else 0})
+        age_known = sum(item["value"] for item in age_demographics)
+        age_demographics.append({"label": "Not recorded", "value": max(0, demographic_total - age_known), "percent": round(max(0, demographic_total - age_known) * 100 / demographic_total) if demographic_total else 0})
+        ctx["age_demographics"] = age_demographics
+        ctx["age_demographic_max"] = max([item["value"] for item in age_demographics] or [0]) or 1
+
+        # Monthly registrations are derived from actual congregant creation dates.
+        today = timezone.localdate()
+        first_month = today.replace(day=1)
+        months = []
+        cursor = first_month
+        for _ in range(6):
+            months.append(cursor)
+            cursor = (cursor - timedelta(days=1)).replace(day=1)
+        months.reverse()
+        start = months[0]
+        registrations = (
+            Congregant.objects.filter(parish=parish, created_at__date__gte=start)
+            .annotate(month=TruncMonth("created_at"))
+            .values("month").annotate(total=Count("pk")).order_by("month")
+        )
+        by_month = {row["month"].date().replace(day=1): row["total"] for row in registrations if row["month"]}
+        ctx["growth_months"] = [
+            {"label": calendar.month_abbr[m.month], "value": by_month.get(m, 0)} for m in months
+        ]
+        ctx["growth_max"] = max([x["value"] for x in ctx["growth_months"]] or [0]) or 1
     ctx["outstation_count"] = parish.outstations.filter(is_active=True).count() if parish else 0
     if user.can("logs.view"):
         logs = ActivityLog.objects.select_related("actor")
