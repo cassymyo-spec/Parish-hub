@@ -181,6 +181,10 @@ class ActivityLog(SyncModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["parish", "-created_at"], name="activity_parish_created_idx"),
+            models.Index(fields=["-created_at"], name="activity_created_idx"),
+        ]
 
     def __str__(self):
         return f"{self.action} {self.target_type} {self.target_label}"

@@ -10,6 +10,7 @@ from django.contrib.auth.views import (
     PasswordResetConfirmView,
     PasswordResetView,
 )
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -30,6 +31,7 @@ from .forms import (
 from .models import ActivityLog, Role, User
 from .permissions import MODULES, OPS, forbidden, is_htmx, module_ops, require, toast_header
 from .tokens import reset_token_generator
+from . import throttle
 from .services import current_parish, is_last_admin, record, temp_password, visible_users
 
 logger = logging.getLogger(__name__)
@@ -88,6 +90,26 @@ class ForgotPasswordView(PasswordResetView):
     subject_template_name = "emails/password_reset_subject.txt"
     success_url = reverse_lazy("accounts:password_reset_sent")
     token_generator = reset_token_generator
+    RESET_LIMIT = 5
+    RESET_WINDOW = 60 * 60
+
+    def post(self, request, *args, **kwargs):
+        """At most 5 reset requests per hour per address: stops email flooding."""
+        key = f"pwreset:{throttle.client_ip(request)}"
+        cache.add(key, 0, self.RESET_WINDOW)
+        try:
+            count = cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, self.RESET_WINDOW)
+            count = 1
+        if count > self.RESET_LIMIT:
+            form = self.get_form()
+            form.is_valid()
+            form.add_error("email", "Too many requests. Please try again in an hour.")
+            response = self.form_invalid(form)
+            response.status_code = 429
+            return response
+        return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
         try:

@@ -39,32 +39,15 @@ def dashboard(request):
     parish = current_parish(user)
     if parish and user.can("congregants.view"):
         from people.models import Family, Congregant
-        from people.views import congregant_qs
         from sacraments.models import Baptism
 
-        people = congregant_qs(user, parish)
-        ctx["people_stats"] = {
-            "congregants": people.count(),
-            "families": Family.objects.filter(parish=parish).count(),
-            "baptisms": Baptism.objects.filter(parish=parish, date__year=timezone.localdate().year).count(),
-        }
+        from core.crud import scope_outstation
 
-        # Demographics are calculated from the same permission-scoped queryset
-        # used for the parish register; no sample or fabricated figures.
-        demographic_total = people.count()
-        gender_counts = people.aggregate(
-            male=Count("pk", filter=Q(gender="M")),
-            female=Count("pk", filter=Q(gender="F")),
-        )
-        gender_counts["unspecified"] = max(0, demographic_total - gender_counts["male"] - gender_counts["female"])
-        ctx["demographic_total"] = demographic_total
-        ctx["gender_demographics"] = [
-            {"label": "Women", "value": gender_counts["female"], "key": "female", "percent": round(gender_counts["female"] * 100 / demographic_total) if demographic_total else 0},
-            {"label": "Men", "value": gender_counts["male"], "key": "male", "percent": round(gender_counts["male"] * 100 / demographic_total) if demographic_total else 0},
-            {"label": "Not specified", "value": gender_counts["unspecified"], "key": "unspecified", "percent": round(gender_counts["unspecified"] * 100 / demographic_total) if demographic_total else 0},
-        ]
-
+        # One query for every headline number and demographic band
+        # (it used to be a separate COUNT per band).
+        people = scope_outstation(Congregant.objects.filter(parish=parish), user)
         today = timezone.localdate()
+
         def years_ago(years):
             try:
                 return today.replace(year=today.year - years)
@@ -79,12 +62,36 @@ def dashboard(request):
             ("36–59", Q(date_of_birth__lte=age_36, date_of_birth__gt=age_60)),
             ("60+", Q(date_of_birth__lte=age_60)),
         ]
-        age_demographics = []
-        for label, condition in age_bands:
-            value = people.filter(date_of_birth__isnull=False).filter(condition).count()
-            age_demographics.append({"label": label, "value": value, "percent": round(value * 100 / demographic_total) if demographic_total else 0})
+        agg = people.aggregate(
+            total=Count("pk"),
+            male=Count("pk", filter=Q(gender="M")),
+            female=Count("pk", filter=Q(gender="F")),
+            **{f"band{i}": Count("pk", filter=cond) for i, (_, cond) in enumerate(age_bands)},
+        )
+        demographic_total = agg["total"]
+        ctx["people_stats"] = {
+            "congregants": demographic_total,
+            "families": Family.objects.filter(parish=parish).count(),
+            "baptisms": Baptism.objects.filter(parish=parish, date__year=today.year).count(),
+        }
+
+        def pct(value):
+            return round(value * 100 / demographic_total) if demographic_total else 0
+
+        unspecified = max(0, demographic_total - agg["male"] - agg["female"])
+        ctx["demographic_total"] = demographic_total
+        ctx["gender_demographics"] = [
+            {"label": "Women", "value": agg["female"], "key": "female", "percent": pct(agg["female"])},
+            {"label": "Men", "value": agg["male"], "key": "male", "percent": pct(agg["male"])},
+            {"label": "Not specified", "value": unspecified, "key": "unspecified", "percent": pct(unspecified)},
+        ]
+        age_demographics = [
+            {"label": label, "value": agg[f"band{i}"], "percent": pct(agg[f"band{i}"])}
+            for i, (label, _) in enumerate(age_bands)
+        ]
         age_known = sum(item["value"] for item in age_demographics)
-        age_demographics.append({"label": "Not recorded", "value": max(0, demographic_total - age_known), "percent": round(max(0, demographic_total - age_known) * 100 / demographic_total) if demographic_total else 0})
+        missing = max(0, demographic_total - age_known)
+        age_demographics.append({"label": "Not recorded", "value": missing, "percent": pct(missing)})
         ctx["age_demographics"] = age_demographics
         ctx["age_demographic_max"] = max([item["value"] for item in age_demographics] or [0]) or 1
 
