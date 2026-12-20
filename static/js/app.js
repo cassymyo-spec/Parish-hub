@@ -260,18 +260,45 @@
     });
   }
 
+  var activeCamera = null;
+  function stopCamera() {
+    if (!activeCamera) return;
+    try { activeCamera.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    if (activeCamera.sheet && activeCamera.sheet.parentNode) activeCamera.sheet.parentNode.removeChild(activeCamera.sheet);
+    document.documentElement.classList.remove('camera-open');
+    activeCamera = null;
+  }
+
+  // Shrinks big phone photos so uploads stay quick on mobile data. Falls back to the original file.
+  function shrinkImage(file, done) {
+    var isImage = (file.type || '').indexOf('image/') === 0;
+    if (!isImage || file.type === 'image/gif' || file.size < 1.5 * 1024 * 1024 || !window.createImageBitmap) { done(file); return; }
+    createImageBitmap(file).then(function (bmp) {
+      var max = 2200, scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      if (bmp.close) bmp.close();
+      canvas.toBlob(function (blob) {
+        if (!blob || blob.size >= file.size) { done(file); return; }
+        var name = (file.name || 'certificate').replace(/\.[^.]+$/, '') + '.jpg';
+        done(new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() }));
+      }, 'image/jpeg', 0.85);
+    }).catch(function () { done(file); });
+  }
+
   function initUploads(scope) {
     $$('[data-upload]', scope || document).forEach(function (root) {
       if (root.dataset.uploadReady) return;
       root.dataset.uploadReady = '1';
       var input = $('[data-upload-input]', root), cameraInput = $('[data-upload-camera-input]', root),
           cameraBtn = $('[data-upload-camera]', root), nameNode = $('[data-upload-name]', root),
-          preview = $('[data-upload-preview]', root), drop = $('[data-upload-drop]', root);
+          preview = $('[data-upload-preview]', root), drop = $('[data-upload-drop]', root),
+          status = $('[data-upload-status]', root);
       if (!input) return;
-      var objectUrl = null;
-      function clearPreviewUrl() {
-        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
-      }
+      var objectUrl = null, maxBytes = 10 * 1024 * 1024;
+      function say(msg) { if (!status) return; status.textContent = msg || ''; status.hidden = !msg; }
+      function clearPreviewUrl() { if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; } }
       function showFile(file) {
         if (!preview) return;
         clearPreviewUrl();
@@ -292,6 +319,7 @@
           var img = document.createElement('img');
           img.src = objectUrl;
           img.alt = 'Selected certificate preview';
+          img.addEventListener('error', function () { img.replaceWith(Object.assign(document.createElement('span'), { className: 'upload-file-icon', textContent: 'IMG' })); });
           row.appendChild(img);
         } else {
           var badge = document.createElement('span');
@@ -304,70 +332,113 @@
         var strong = document.createElement('b');
         strong.textContent = file.name || 'Certificate file';
         var small = document.createElement('small');
-        small.textContent = isPdf ? 'PDF document' : (isImage ? 'Image' : 'File');
+        var kb = file.size / 1024;
+        small.textContent = (isPdf ? 'PDF document' : (isImage ? 'Image' : 'File')) + ' · ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB');
         meta.appendChild(strong);
         meta.appendChild(small);
         var remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'btn btn-ghost btn-sm';
         remove.textContent = 'Remove';
-        remove.addEventListener('click', function () {
-          input.value = '';
-          if (cameraInput) cameraInput.value = '';
-          showFile(null);
-        });
+        remove.addEventListener('click', function () { input.value = ''; if (cameraInput) cameraInput.value = ''; say(''); showFile(null); });
         row.appendChild(meta);
         row.appendChild(remove);
         preview.appendChild(row);
       }
-      input.addEventListener('change', function () {
-        if (input.files && input.files.length) {
-          if (cameraInput) cameraInput.value = '';
-          showFile(input.files[0]);
-        }
-      });
-      if (cameraInput) {
-        cameraInput.addEventListener('change', function () {
-          if (cameraInput.files && cameraInput.files.length) {
-            input.value = '';
-            showFile(cameraInput.files[0]);
-          }
-        });
-      }
-      if (cameraBtn) cameraBtn.addEventListener('click', function () {
-        if (cameraInput) cameraInput.click();
-      });
-      if (drop) {
-        ['dragenter', 'dragover'].forEach(function (name) {
-          drop.addEventListener(name, function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            drop.classList.add('is-dragging');
-          });
-        });
-        ['dragleave', 'dragend'].forEach(function (name) {
-          drop.addEventListener(name, function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            drop.classList.remove('is-dragging');
-          });
-        });
-        drop.addEventListener('drop', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          drop.classList.remove('is-dragging');
-          var files = e.dataTransfer && e.dataTransfer.files;
-          if (!files || !files.length) return;
-          var file = files[0];
+      // One file only ever goes into the real input, so the form posts exactly one certificate.
+      function accept(file) {
+        say('');
+        if (!file) return;
+        shrinkImage(file, function (final) {
+          if (final.size > maxBytes) { input.value = ''; showFile(null); say('That file is larger than 10 MB. Choose a smaller one or retake the photo.'); return; }
           try {
             var transfer = new DataTransfer();
-            transfer.items.add(file);
+            transfer.items.add(final);
             input.files = transfer.files;
-          } catch (err) {
-            try { input.files = files; } catch (err2) { return; }
-          }
-          if (cameraInput) cameraInput.value = '';
-          showFile(input.files[0]);
+          } catch (err) { say('This browser could not attach the file. Use Choose file instead.'); return; }
+          showFile(final);
+        });
+      }
+
+      input.addEventListener('change', function () { if (input.files && input.files.length) accept(input.files[0]); });
+      if (cameraInput) cameraInput.addEventListener('change', function () {
+        if (cameraInput.files && cameraInput.files.length) accept(cameraInput.files[0]);
+        cameraInput.value = '';
+      });
+
+      function nativeCamera() { if (cameraInput) cameraInput.click(); }
+
+      function openCamera() {
+        say('');
+        var canLive = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext;
+        if (!canLive) { nativeCamera(); return; }
+        stopCamera();
+        var sheet = document.createElement('div');
+        sheet.className = 'camera-sheet';
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.setAttribute('aria-label', 'Take a photo of the certificate');
+        sheet.innerHTML = '<div class="camera-stage"><video class="camera-video" autoplay playsinline muted></video>' +
+          '<img class="camera-shot" alt="Captured certificate" hidden>' +
+          '<p class="camera-msg" data-camera-msg>Starting camera…</p></div>' +
+          '<div class="camera-bar"><button type="button" class="btn camera-btn-ghost" data-camera-cancel>Cancel</button>' +
+          '<button type="button" class="camera-shutter" data-camera-snap aria-label="Capture photo" disabled></button>' +
+          '<button type="button" class="btn camera-btn-ghost" data-camera-retake hidden>Retake</button>' +
+          '<button type="button" class="btn btn-primary" data-camera-use hidden>Use photo</button></div>';
+        document.body.appendChild(sheet);
+        document.documentElement.classList.add('camera-open');
+        var video = $('video', sheet), shot = $('.camera-shot', sheet), msg = $('[data-camera-msg]', sheet),
+            snap = $('[data-camera-snap]', sheet), retake = $('[data-camera-retake]', sheet), use = $('[data-camera-use]', sheet);
+        var captured = null;
+        activeCamera = { sheet: sheet, stream: { getTracks: function () { return []; } } };
+        $('[data-camera-cancel]', sheet).addEventListener('click', stopCamera);
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+          .then(function (stream) {
+            if (!activeCamera || activeCamera.sheet !== sheet) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+            activeCamera.stream = stream;
+            video.srcObject = stream;
+            var p = video.play(); if (p && p.catch) p.catch(function () {});
+            video.addEventListener('loadedmetadata', function () { msg.hidden = true; snap.disabled = false; });
+          })
+          .catch(function (err) {
+            stopCamera();
+            var blocked = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+            if (blocked) say('Camera access is blocked. Allow the camera for this site in your browser settings, or use Choose file.');
+            else if (err && err.name === 'NotFoundError') say('No camera found on this device. Use Choose file instead.');
+            else nativeCamera();
+          });
+        snap.addEventListener('click', function () {
+          var w = video.videoWidth, h = video.videoHeight;
+          if (!w || !h) return;
+          var scale = Math.min(1, 2200 / Math.max(w, h)), canvas = document.createElement('canvas');
+          canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(function (blob) {
+            if (!blob) return;
+            captured = new File([blob], 'certificate-' + Date.now() + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+            shot.src = URL.createObjectURL(blob); shot.hidden = false; video.hidden = true;
+            snap.hidden = true; retake.hidden = false; use.hidden = false;
+          }, 'image/jpeg', 0.88);
+        });
+        retake.addEventListener('click', function () {
+          captured = null; if (shot.src) URL.revokeObjectURL(shot.src); shot.hidden = true; video.hidden = false;
+          snap.hidden = false; retake.hidden = true; use.hidden = true;
+        });
+        use.addEventListener('click', function () { var f = captured; stopCamera(); accept(f); });
+      }
+      if (cameraBtn) cameraBtn.addEventListener('click', openCamera);
+
+      if (drop) {
+        ['dragenter', 'dragover'].forEach(function (name) {
+          drop.addEventListener(name, function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.add('is-dragging'); });
+        });
+        ['dragleave', 'dragend'].forEach(function (name) {
+          drop.addEventListener(name, function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-dragging'); });
+        });
+        drop.addEventListener('drop', function (e) {
+          e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-dragging');
+          var files = e.dataTransfer && e.dataTransfer.files;
+          if (files && files.length) accept(files[0]);
         });
         drop.addEventListener('click', function (e) {
           if (e.target.closest && e.target.closest('button, label, a')) return;
@@ -379,16 +450,17 @@
 
   function closeModal() {
     var root = modalRoot();
+    stopCamera();
     if (root) root.innerHTML = "";
   }
 
   function syncClergy(scope) {
     $$("[data-clergy-form]", scope).forEach(function (form) {
-      var picked = $("input[name=is_clergy]:checked", form);
+      var picked = $("input[name=user_type]:checked", form);
       if (!picked) return;
-      var on = picked.value === "true";
+      var on = picked.value === "clergy";
       $$("[data-when=clergy]", form).forEach(function (n) { n.hidden = !on; });
-      $$("[data-when=lay]", form).forEach(function (n) { n.hidden = on; });
+      $$("[data-when=position]", form).forEach(function (n) { n.hidden = on; });
     });
   }
 
@@ -572,6 +644,7 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    if (activeCamera) { stopCamera(); return; }
     closeUserMenus();
 
     var openLookup = $('[data-lookup].is-open');
@@ -597,7 +670,7 @@
   });
 
   document.addEventListener("change", function (e) {
-    if (e.target.name === "is_clergy") syncClergy(e.target.closest("form") || document);
+    if (e.target.name === "user_type") syncClergy(e.target.closest("form") || document);
     if (e.target.name === "role") setNewRole(e.target.closest("form"), false);
     if (e.target.type === "radio" && e.target.closest("form")) closeAddBox(e.target.closest("form"), e.target.name);
   });

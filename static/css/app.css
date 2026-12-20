@@ -862,3 +862,80 @@ body .auth-brand .brand-mark{box-shadow:0 8px 22px rgba(13,110,253,.4)}
 .certificate-scan{display:flex;align-items:center;gap:12px}
 .certificate-scan-thumb{display:block;max-width:220px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
 .certificate-scan-thumb img{display:block;width:100%;height:auto;max-height:180px;object-fit:cover}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Form controls: one look for inputs, native selects, searchable pickers,
+   the congregant lookup and the certificate upload.
+   ═══════════════════════════════════════════════════════════════════════ */
+.picker-control,.lookup-control,body .picker-control,.dark .picker-control{
+  min-height:40px;padding:4px 36px 4px 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--field);box-shadow:none;gap:6px;transition:border-color .15s,box-shadow .15s}
+.lookup-control{padding-left:6px}
+.picker-control:hover,.lookup-control:hover{border-color:var(--faint)}
+.picker-field.is-open .picker-control,.picker-control:focus-within,
+.lookup.is-open .lookup-control,.lookup-control:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.picker-search,.lookup-search{font-size:13px;height:30px}
+.picker-search::placeholder,.lookup-search::placeholder{color:var(--faint)}
+.picker-caret,.lookup-caret{font-size:0;width:16px;height:16px;right:12px;background:var(--muted);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/16px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/16px no-repeat;
+  transition:transform .15s}
+.picker-field.is-open .picker-caret,.lookup.is-open .lookup-caret{transform:translateY(-50%) rotate(180deg)}
+.picker-token{background:var(--accent-soft);color:var(--accent-ink);border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+.picker-token-remove{font-size:17px}
+
+.picker-menu,.dark .picker-menu,.lookup-menu{
+  border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-lg)}
+.picker-menu{top:calc(100% + 6px);padding:6px;max-height:248px}
+.picker-option{min-height:42px;padding:8px 10px;border-radius:8px;font-size:14px}
+.picker-option:hover,.dark .picker-option:hover{background:var(--soft)}
+.picker-option:has(input:checked){background:var(--accent-soft);color:var(--accent-ink)}
+.picker-option-check{color:var(--accent)}
+.picker-create{border-top:1px solid var(--line);color:var(--accent-ink);font-size:13px;min-height:42px;border-radius:0 0 8px 8px}
+.picker-create:hover{background:var(--soft)}
+.picker-create-inline{border-top:0;min-height:0}
+.picker-empty{font-size:13px;padding:14px}
+.lookup-option{min-height:50px}
+
+/* Selects/inputs share one height; the form keeps one rhythm */
+body .input,body .select{min-height:40px}
+body .select{background-color:var(--field)}
+.field>.label,.picker-field>.label{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px}
+
+/* Phones: 16px stops iOS zooming in on focus */
+@media (max-width:700px){
+  .picker-search,.lookup-search{font-size:16px;height:32px}
+  .picker-control,.lookup-control{min-height:46px}
+  .picker-option,.lookup-option{min-height:48px;font-size:15px}
+}
+
+/* Upload box */
+.upload-drop{padding:14px;border-radius:12px;background:var(--field);border:1.5px dashed var(--line)}
+.upload-drop:hover,.upload-drop.is-dragging{border-color:var(--accent);background:var(--accent-soft)}
+.upload-camera-btn{display:inline-flex}
+.upload-actions .btn{white-space:nowrap}
+.upload-status{margin:0}
+.upload-status[hidden]{display:none}
+.upload-preview .upload-file{background:var(--field);border:1px solid var(--line);border-radius:12px}
+@media (max-width:640px){
+  .upload-drop{flex-wrap:wrap}
+  .upload-copy{flex:1 1 calc(100% - 60px)}
+  .upload-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .upload-actions .btn{min-height:44px;justify-content:center}
+}
+
+/* Camera sheet */
+.camera-open{overflow:hidden}
+.camera-sheet{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#000;color:#fff}
+.camera-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+.camera-video,.camera-shot{width:100%;height:100%;object-fit:contain;background:#000}
+.camera-video[hidden],.camera-shot[hidden]{display:none}
+.camera-msg{position:absolute;margin:0;color:#d1d5db;font-size:14px}
+.camera-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));background:#0a0a0a}
+.camera-btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:0;box-shadow:none}
+.camera-btn-ghost:hover{background:rgba(255,255,255,.2)}
+.camera-shutter{width:68px;height:68px;margin:0 auto;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #0a0a0a;cursor:pointer;transition:transform .1s}
+.camera-shutter:active{transform:scale(.92)}
+.camera-shutter:disabled{opacity:.35;cursor:default}
+.camera-shutter[hidden],.camera-bar [hidden]{display:none}

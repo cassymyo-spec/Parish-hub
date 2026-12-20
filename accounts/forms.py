@@ -85,6 +85,7 @@ class ProfileForm(StyledMixin, forms.ModelForm):
 
 DEFAULT_POSITIONS = [
     "Parish Secretary",
+    "Chairperson",
     "Treasurer",
     "Catechist",
     "Choir Director",
@@ -112,7 +113,7 @@ class UserForm(StyledMixin, forms.ModelForm):
             "last_name",
             "email",
             "phone",
-            "is_clergy",
+            "user_type",
             "clergy_title",
             "position",
             "role",
@@ -124,6 +125,7 @@ class UserForm(StyledMixin, forms.ModelForm):
             "outstations": forms.CheckboxSelectMultiple,
             "role": forms.RadioSelect,
             "clergy_title": forms.RadioSelect,
+            "user_type": forms.RadioSelect,
         }
 
     def __init__(self, *args, actor, parish, **kwargs):
@@ -134,6 +136,9 @@ class UserForm(StyledMixin, forms.ModelForm):
         self._new_role = None
         editing_self = bool(self.instance.pk and self.instance.pk == actor.pk)
 
+        self.fields["user_type"].choices = list(User.USER_TYPES)
+        self.fields["user_type"].required = False
+        self.fields["user_type"].initial = self.instance.user_type if self.instance.pk else "staff"
         self.fields["clergy_title"].choices = list(User.CLERGY_TITLES)
         self.fields["clergy_title"].required = False
         self.fields["position"].widget.attrs["placeholder"] = "Pick one or type a new position"
@@ -163,7 +168,7 @@ class UserForm(StyledMixin, forms.ModelForm):
         used = []
         if parish:
             used = (
-                User.objects.filter(parish=parish, is_clergy=False)
+                User.objects.filter(parish=parish).exclude(user_type="clergy")
                 .exclude(position="")
                 .values_list("position", flat=True)
             )
@@ -183,7 +188,8 @@ class UserForm(StyledMixin, forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("is_clergy"):
+        data["user_type"] = data.get("user_type") or "staff"
+        if data["user_type"] == "clergy":
             if not data.get("clergy_title"):
                 self.add_error("clergy_title", "Select a clergy title.")
             data["position"] = ""

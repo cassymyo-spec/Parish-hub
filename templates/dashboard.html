@@ -29,7 +29,7 @@
   <article class="metric-card"><div class="metric-top"><span class="metric-label">Baptisms this year</span><span class="metric-icon tone-lilac">{% icon "droplets" 18 %}</span></div><div class="metric-value">{{ people_stats.baptisms|default:0 }}</div><div class="metric-foot">Sacramental register · {% now "Y" %}</div></article>
   {% endif %}
   {% if stats %}
-  <article class="metric-card"><div class="metric-top"><span class="metric-label">System users</span><span class="metric-icon tone-blue">{% icon "user-round-check" 18 %}</span></div><div class="metric-value">{{ stats.total|default:0 }}</div><div class="metric-foot">{{ stats.clergy|default:0 }} clergy <span class="foot-separator">·</span> {{ stats.lay|default:0 }} lay users</div></article>
+  <article class="metric-card"><div class="metric-top"><span class="metric-label">System users</span><span class="metric-icon tone-blue">{% icon "user-round-check" 18 %}</span></div><div class="metric-value">{{ stats.total|default:0 }}</div><div class="metric-foot">{{ stats.clergy|default:0 }} clergy <span class="foot-separator">·</span> {{ stats.council|default:0 }} council <span class="foot-separator">·</span> {{ stats.staff|default:0 }} staff</div></article>
   {% endif %}
   <article class="metric-card"><div class="metric-top"><span class="metric-label">Outstations</span><span class="metric-icon tone-sage">{% icon "map-pin" 18 %}</span></div><div class="metric-value">{{ outstation_count|default:0 }}</div><div class="metric-foot">Active parish locations</div></article>
 </section>

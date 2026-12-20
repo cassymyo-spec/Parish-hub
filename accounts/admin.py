@@ -15,12 +15,12 @@ class AdminUserCreationForm(UserCreationForm):
 class UserAdmin(BaseUserAdmin):
     add_form = AdminUserCreationForm
     ordering = ("last_name", "first_name")
-    list_display = ("email", "full_name", "is_clergy", "role", "parish", "is_active")
-    list_filter = ("is_clergy", "is_active", "role", "parish")
+    list_display = ("email", "full_name", "user_type", "role", "parish", "is_active")
+    list_filter = ("user_type", "is_active", "role", "parish")
     search_fields = ("email", "first_name", "last_name")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Person", {"fields": ("first_name", "last_name", "phone", "is_clergy", "clergy_title", "position")}),
+        ("Person", {"fields": ("first_name", "last_name", "phone", "user_type", "clergy_title", "position")}),
         ("Access", {"fields": ("parish", "main_church_access", "outstations", "role", "is_active", "is_staff", "is_superuser", "must_change_password")}),
     )
     add_fieldsets = (

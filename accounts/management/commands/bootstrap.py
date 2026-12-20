@@ -37,7 +37,7 @@ class Command(BaseCommand):
             last_name=opts["last_name"],
             parish=parish,
             role=role,
-            is_clergy=bool(title),
+            user_type="clergy" if title else "staff",
             clergy_title=title,
             is_staff=True,
         )

@@ -178,9 +178,11 @@ def filtered_users(request):
         )
     kind = request.GET.get("kind", "all")
     if kind == "clergy":
-        qs = qs.filter(is_clergy=True)
-    elif kind == "lay":
-        qs = qs.filter(is_clergy=False)
+        qs = qs.filter(user_type="clergy")
+    elif kind in ("council", "parish_council"):
+        qs = qs.filter(user_type="parish_council")
+    elif kind in ("staff", "lay"):
+        qs = qs.filter(user_type="staff")
     role = parse_uuid(request.GET.get("role"))
     if role:
         qs = qs.filter(role_id=role)
@@ -204,8 +206,9 @@ def user_list(request):
     page = Paginator(filtered_users(request), PAGE_SIZE).get_page(request.GET.get("page"))
     stats = visible_users(request.user).aggregate(
         total=Count("pk"),
-        clergy=Count("pk", filter=Q(is_clergy=True)),
-        lay=Count("pk", filter=Q(is_clergy=False)),
+        clergy=Count("pk", filter=Q(user_type="clergy")),
+        council=Count("pk", filter=Q(user_type="parish_council")),
+        staff=Count("pk", filter=Q(user_type="staff")),
         inactive=Count("pk", filter=Q(is_active=False)),
     )
     ctx = {

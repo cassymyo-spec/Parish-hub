@@ -32,8 +32,9 @@ def dashboard(request):
     if user.can("users.view"):
         ctx["stats"] = visible_users(user).aggregate(
             total=Count("pk"),
-            clergy=Count("pk", filter=Q(is_clergy=True)),
-            lay=Count("pk", filter=Q(is_clergy=False)),
+            clergy=Count("pk", filter=Q(user_type="clergy")),
+            council=Count("pk", filter=Q(user_type="parish_council")),
+            staff=Count("pk", filter=Q(user_type="staff")),
             inactive=Count("pk", filter=Q(is_active=False)),
         )
     parish = current_parish(user)

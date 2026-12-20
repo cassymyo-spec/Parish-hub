@@ -35,7 +35,7 @@ class Command(BaseCommand):
                 last_name=last,
                 parish=parish,
                 role=Role.objects.get(name=role),
-                is_clergy=bool(title),
+                user_type="clergy" if title else "staff",
                 clergy_title=title,
                 position=position,
             )

@@ -3,7 +3,7 @@
 {% block title %}Users · Parish Hub{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Users</h1><p>Clergy and staff who can sign in to {% if parish %}{{ parish.name }}{% else %}the parish{% endif %}.</p></div>
+  <div><h1>Users</h1><p>Clergy, parish council and staff who can sign in to {% if parish %}{{ parish.name }}{% else %}the parish{% endif %}.</p></div>
   {% if user|can:"users.create" %}
   <button class="btn btn-primary" hx-get="{% url 'accounts:user_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add user</button>
   {% endif %}
@@ -16,9 +16,10 @@
     <input class="input" type="search" name="q" value="{{ filters.q }}" placeholder="Search name, email or phone" autocomplete="off">
   </div>
   <div class="seg" role="radiogroup" aria-label="Type">
-    <label><input type="radio" name="kind" value="all" {% if filters.kind != "clergy" and filters.kind != "lay" %}checked{% endif %}>All</label>
+    <label><input type="radio" name="kind" value="all" {% if filters.kind != "clergy" and filters.kind != "council" and filters.kind != "staff" %}checked{% endif %}>All</label>
     <label><input type="radio" name="kind" value="clergy" {% if filters.kind == "clergy" %}checked{% endif %}>Clergy</label>
-    <label><input type="radio" name="kind" value="lay" {% if filters.kind == "lay" %}checked{% endif %}>Non clergy</label>
+    <label><input type="radio" name="kind" value="council" {% if filters.kind == "council" %}checked{% endif %}>Parish Council</label>
+    <label><input type="radio" name="kind" value="staff" {% if filters.kind == "staff" %}checked{% endif %}>Staff</label>
   </div>
   <select class="select" name="role" aria-label="Role">
     <option value="">All roles</option>

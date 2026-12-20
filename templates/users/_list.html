@@ -2,7 +2,8 @@
 <div class="stats">
   <div class="card stat"><div class="l">Total users</div><div class="v">{{ stats.total }}</div></div>
   <div class="card stat"><div class="l">Clergy</div><div class="v">{{ stats.clergy }}</div></div>
-  <div class="card stat"><div class="l">Non clergy</div><div class="v">{{ stats.lay }}</div></div>
+  <div class="card stat"><div class="l">Parish Council</div><div class="v">{{ stats.council }}</div></div>
+  <div class="card stat"><div class="l">Staff</div><div class="v">{{ stats.staff }}</div></div>
   <div class="card stat"><div class="l">Inactive</div><div class="v">{{ stats.inactive }}</div></div>
 </div>
 <div class="card">
@@ -17,7 +18,7 @@
       <div style="min-width:0"><b class="trunc">{{ u.full_name }}</b><small>{{ u.email }}</small></div>
     </div>
     <div class="cell-type hide-sm">
-      {% if u.is_clergy %}<span class="badge badge-blue">Clergy</span>{% else %}<span class="badge">Non clergy</span>{% endif %}
+      {% if u.user_type == "clergy" %}<span class="badge badge-blue">Clergy</span>{% elif u.user_type == "parish_council" %}<span class="badge badge-amber">Parish Council</span>{% else %}<span class="badge">Staff</span>{% endif %}
       <span class="cell-sub trunc">{{ u.standing }}</span>
     </div>
     <div class="hide-sm trunc">{{ u.role.name|default:"No role" }}</div>

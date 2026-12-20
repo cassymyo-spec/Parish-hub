@@ -26,7 +26,7 @@ class Base(TestCase):
         self.bvirindi = Outstation.objects.create(parish=self.parish, name="Bvirindi")
         self.luke = Outstation.objects.create(parish=self.parish, name="St Luke")
         self.foreign = Outstation.objects.create(parish=self.other_parish, name="Elsewhere")
-        self.admin = make_user("admin@x.org", "Parish Admin", self.parish, is_clergy=True, clergy_title="parish_priest")
+        self.admin = make_user("admin@x.org", "Parish Admin", self.parish, user_type="clergy", clergy_title="parish_priest")
         self.secretary = make_user("sec@x.org", "Secretary", self.parish, position="Secretary")
         self.outsider = make_user("out@x.org", "Parish Admin", self.other_parish)
 
@@ -219,10 +219,10 @@ class UserCrudTests(Base):
 
     def test_clergy_requires_title_and_clears_position(self):
         self.login(self.admin)
-        response = self.client.post(reverse("accounts:user_create"), self.payload(is_clergy="on", position="Secretary"), **HX)
+        response = self.client.post(reverse("accounts:user_create"), self.payload(user_type="clergy", position="Secretary"), **HX)
         self.assertContains(response, "Select a clergy title.")
         self.assertFalse(User.objects.filter(email="joseph@x.org").exists())
-        self.client.post(reverse("accounts:user_create"), self.payload(is_clergy="on", clergy_title="deacon", position="Secretary"), **HX)
+        self.client.post(reverse("accounts:user_create"), self.payload(user_type="clergy", clergy_title="deacon", position="Secretary"), **HX)
         user = User.objects.get(email="joseph@x.org")
         self.assertTrue(user.is_clergy)
         self.assertEqual(user.clergy_title, "deacon")
@@ -269,7 +269,7 @@ class UserCrudTests(Base):
         self.assertContains(response, "Select a role or create a new one.")
 
     def test_new_role_option_hidden_without_permission(self):
-        priest = make_user("priest@x.org", "Parish Priest", self.parish, is_clergy=True, clergy_title="priest")
+        priest = make_user("priest@x.org", "Parish Priest", self.parish, user_type="clergy", clergy_title="priest")
         self.login(priest)
         response = self.client.get(reverse("accounts:user_create"), **HX)
         self.assertNotContains(response, "data-new-role")
@@ -283,19 +283,29 @@ class UserCrudTests(Base):
     def test_position_suggestions_include_existing_and_defaults(self):
         self.login(self.admin)
         response = self.client.get(reverse("accounts:user_create"), **HX)
-        self.assertContains(response, 'data-value="Secretary"')
-        self.assertContains(response, 'data-value="Treasurer"')
+        self.assertContains(response, '<option value="Secretary">')
+        self.assertContains(response, '<option value="Treasurer">')
 
     def test_custom_position_is_saved(self):
         self.login(self.admin)
         self.client.post(reverse("accounts:user_create"), self.payload(position="Altar server coordinator"), **HX)
         self.assertEqual(User.objects.get(email="joseph@x.org").position, "Altar server coordinator")
 
+    def test_parish_council_type_keeps_position(self):
+        self.login(self.admin)
+        self.client.post(reverse("accounts:user_create"), self.payload(email="council@x.org", user_type="parish_council", position="Chairperson", clergy_title="deacon"), **HX)
+        user = User.objects.get(email="council@x.org")
+        self.assertEqual(user.user_type, "parish_council")
+        self.assertFalse(user.is_clergy)
+        self.assertEqual(user.clergy_title, "")
+        self.assertEqual(user.position, "Chairperson")
+        self.assertEqual(user.standing, "Chairperson")
+
     def test_clergy_radio_values_work(self):
         self.login(self.admin)
-        self.client.post(reverse("accounts:user_create"), self.payload(is_clergy="true", clergy_title="priest"), **HX)
+        self.client.post(reverse("accounts:user_create"), self.payload(user_type="clergy", clergy_title="priest"), **HX)
         self.assertTrue(User.objects.get(email="joseph@x.org").is_clergy)
-        self.client.post(reverse("accounts:user_create"), self.payload(email="b@x.org", is_clergy="false", position="Treasurer"), **HX)
+        self.client.post(reverse("accounts:user_create"), self.payload(email="b@x.org", user_type="staff", position="Treasurer"), **HX)
         self.assertFalse(User.objects.get(email="b@x.org").is_clergy)
 
     def test_duplicate_email_rejected_case_insensitively(self):
@@ -433,19 +443,19 @@ class PermissionTests(Base):
         self.assertTrue(self.admin.can_assign(role))
 
     def test_priest_cannot_manage_admin(self):
-        priest = make_user("priest@x.org", "Parish Priest", self.parish, is_clergy=True, clergy_title="priest")
+        priest = make_user("priest@x.org", "Parish Priest", self.parish, user_type="clergy", clergy_title="priest")
         self.assertFalse(priest.can_manage(self.admin))
         self.assertTrue(self.admin.can_manage(priest))
 
     def test_priest_cannot_delete_users(self):
-        priest = make_user("priest@x.org", "Parish Priest", self.parish, is_clergy=True, clergy_title="priest")
+        priest = make_user("priest@x.org", "Parish Priest", self.parish, user_type="clergy", clergy_title="priest")
         self.login(priest)
         response = self.client.post(reverse("accounts:user_delete", args=[self.secretary.pk]), **HX)
         self.assertEqual(response.status_code, 204)
         self.assertTrue(User.objects.filter(pk=self.secretary.pk).exists())
 
     def test_role_dropdown_limited_to_assignable(self):
-        priest = make_user("priest@x.org", "Parish Priest", self.parish, is_clergy=True, clergy_title="priest")
+        priest = make_user("priest@x.org", "Parish Priest", self.parish, user_type="clergy", clergy_title="priest")
         self.login(priest)
         response = self.client.get(reverse("accounts:user_create"), **HX)
         self.assertNotContains(response, ">Parish Admin<")
@@ -489,7 +499,7 @@ class RoleTests(Base):
         self.assertGreater(len(role.codes), 20)
 
     def test_cannot_grant_permissions_you_lack(self):
-        priest = make_user("priest@x.org", "Parish Priest", self.parish, is_clergy=True, clergy_title="priest")
+        priest = make_user("priest@x.org", "Parish Priest", self.parish, user_type="clergy", clergy_title="priest")
         Role.objects.filter(name="Parish Priest").update(permissions=sorted(Role.objects.get(name="Parish Priest").codes | {"roles.create", "roles.edit"}))
         priest = User.objects.get(pk=priest.pk)
         self.login(priest)

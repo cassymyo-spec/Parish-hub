@@ -8,7 +8,7 @@
     <div style="min-width:0">
       <b style="font-size:16px">{{ person.full_name }}</b>
       <div style="margin-top:6px">
-        {% if person.is_clergy %}<span class="badge badge-blue">{{ person.standing }}</span>{% else %}<span class="badge">{{ person.standing }}</span>{% endif %}
+        {% if person.user_type == "clergy" %}<span class="badge badge-blue">{{ person.standing }}</span>{% elif person.user_type == "parish_council" %}<span class="badge badge-amber">{{ person.standing }}</span>{% else %}<span class="badge">{{ person.standing }}</span>{% endif %}
         {% if person.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-red">Inactive</span>{% endif %}
       </div>
     </div>
@@ -16,7 +16,7 @@
   <dl class="kv">
     <dt>Email</dt><dd>{{ person.email }}</dd>
     <dt>Phone</dt><dd>{{ person.phone|default:"Not provided" }}</dd>
-    <dt>Type</dt><dd>{% if person.is_clergy %}Clergy{% else %}Non clergy{% endif %}</dd>
+    <dt>Type</dt><dd>{{ person.get_user_type_display }}</dd>
     <dt>Role</dt><dd>{{ person.role.name|default:"No role" }}</dd>
     <dt>Locations</dt><dd>{{ person.location_names|join:', '|default:'All locations' }}</dd>
     <dt>Last sign in</dt><dd>{% if person.last_login %}{{ person.last_login|date:"j M Y, H:i" }}{% else %}Never{% endif %}</dd>

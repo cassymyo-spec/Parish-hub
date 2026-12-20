@@ -12,8 +12,9 @@
     </div>
   </div>
   <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %} data-upload-input>
-  <input type="file" accept="image/*" capture="environment" class="upload-camera-input" name="{{ widget.name }}" data-upload-camera-input tabindex="-1" aria-hidden="true">
+  <input type="file" accept="image/*" capture="environment" class="upload-camera-input" data-upload-camera-input tabindex="-1" aria-hidden="true">
   <div class="upload-preview" data-upload-preview hidden></div>
+  <p class="upload-status err" data-upload-status role="alert" hidden></p>
   {% if widget.is_initial %}
   <div class="upload-current">
     <span>Current file: <a href="{{ widget.current_url }}" target="_blank" rel="noopener">View certificate</a></span>

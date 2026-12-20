@@ -61,13 +61,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         ("deacon", "Deacon"),
     ]
 
+    USER_TYPES = [
+        ("clergy", "Clergy"),
+        ("parish_council", "Parish Council"),
+        ("staff", "Staff"),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     first_name = models.CharField(max_length=80)
     last_name = models.CharField(max_length=80)
     phone = models.CharField(max_length=40, blank=True)
 
-    is_clergy = models.BooleanField(default=False)
+    user_type = models.CharField(max_length=20, choices=USER_TYPES, default="staff")
+    is_clergy = models.BooleanField(default=False)  # kept in sync with user_type on save
     clergy_title = models.CharField(max_length=20, choices=CLERGY_TITLES, blank=True)
     position = models.CharField(max_length=80, blank=True)
 
@@ -95,6 +102,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def save(self, *args, **kwargs):
         self.email = self.email.lower()
+        self.is_clergy = self.user_type == "clergy"
         super().save(*args, **kwargs)
 
     @property
@@ -111,8 +119,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     @property
     def standing(self):
-        if self.is_clergy:
+        if self.user_type == "clergy":
             return self.get_clergy_title_display() or "Clergy"
+        if self.user_type == "parish_council":
+            return self.position or "Parish Council"
         return self.position or "Staff"
 
     @cached_property

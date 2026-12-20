@@ -10,7 +10,7 @@
       <b>{{ user.full_name }}</b>
       <small>{{ user.email }}</small>
       <div style="margin-top:6px">
-        {% if user.is_clergy %}<span class="badge badge-blue">{{ user.standing }}</span>{% else %}<span class="badge">{{ user.standing }}</span>{% endif %}
+        {% if user.user_type == "clergy" %}<span class="badge badge-blue">{{ user.standing }}</span>{% else %}<span class="badge">{{ user.standing }}</span>{% endif %}
         {% if user.role %}<span class="badge">{{ user.role.name }}</span>{% endif %}
       </div>
     </div>

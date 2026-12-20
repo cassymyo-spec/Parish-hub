@@ -21,13 +21,13 @@
   <section class="form-section">
     <h3>Role in the parish</h3>
     <div class="seg seg-full" role="radiogroup" aria-label="Type">
-      <label><input type="radio" name="is_clergy" value="false" {% if not form.is_clergy.value %}checked{% endif %}>Non clergy</label>
-      <label><input type="radio" name="is_clergy" value="true" {% if form.is_clergy.value %}checked{% endif %}>Clergy</label>
+      {% for value, label in form.fields.user_type.choices %}<label><input type="radio" name="user_type" value="{{ value }}" {% if form.user_type.value == value %}checked{% endif %}>{{ label }}</label>{% endfor %}
     </div>
-    <div data-when="clergy" {% if not form.is_clergy.value %}hidden{% endif %}>
+    {% for error in form.user_type.errors %}<p class="err">{{ error }}</p>{% endfor %}
+    <div data-when="clergy" {% if form.user_type.value != "clergy" %}hidden{% endif %}>
       {% include "partials/picker.html" with field=form.clergy_title %}
     </div>
-    <div data-when="lay" {% if form.is_clergy.value %}hidden{% endif %}>
+    <div data-when="position" {% if form.user_type.value == "clergy" %}hidden{% endif %}>
       <label class="label" for="{{ form.position.id_for_label }}">Position</label>
       {{ form.position }}
       <datalist id="position-suggestions">
