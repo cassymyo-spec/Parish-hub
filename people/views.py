@@ -44,6 +44,8 @@ def congregant_lookup(request):
         or user.can("sacraments.create")
         or user.can("sacraments.edit")
         or user.can("congregants.view")
+        or user.can("finance.create")
+        or user.can("finance.edit")
     ):
         return JsonResponse({"detail": "Not allowed."}, status=403)
     parish = current_parish(user)
@@ -142,13 +144,35 @@ def congregant_initial(request, parish):
     }
 
 
+def congregant_contributions(obj):
+    from finance.models import FinanceTransaction
+
+    rows = list(
+        FinanceTransaction.objects.filter(parish_id=obj.parish_id, congregant=obj, status="posted")
+        .select_related("category", "account").order_by("-date", "-created_at")
+    )
+    totals = {}
+    for row in rows:
+        entry = totals.setdefault(row.category_id, {"name": row.category.short_name, "total": 0, "count": 0})
+        entry["total"] += row.amount
+        entry["count"] += 1
+    return {
+        "contributions": rows,
+        "contribution_totals": list(totals.values()),
+        "contribution_total": sum((r.amount for r in rows), 0),
+    }
+
+
 def congregant_detail(request, obj):
     marriages = list(obj.marriages_as_groom.all()) + list(obj.marriages_as_bride.all())
-    return {
+    ctx = {
         "baptism": getattr(obj, "baptism", None),
         "confirmation": getattr(obj, "confirmation", None),
         "marriages": marriages,
     }
+    if request.user.can("finance.view"):
+        ctx.update(congregant_contributions(obj))
+    return ctx
 
 
 congregants = Resource(
@@ -163,8 +187,8 @@ congregants = Resource(
         "Personal details", ["first_name", "last_name"], ["gender"], ["date_of_birth", "phone"], ["email", "national_id"], ["occupation", "address"],
         "Belonging", ["outstation"], ["section"], ["family"], ["relationship"], ["status"],
     ],
-    protected_msg="This person has sacrament records. Mark them as moved or deceased instead of deleting.",
-    delete_note="People with sacrament records cannot be deleted.",
+    protected_msg="This person has sacrament or finance records. Mark them as moved or deceased instead of deleting.",
+    delete_note="People with sacrament or finance records cannot be deleted.",
 )
 
 

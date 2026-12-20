@@ -69,6 +69,37 @@
     {% endfor %}
   </div></section>
 
+  {% if user|can:"finance.view" %}
+  <section class="profile-section">
+    <div class="profile-section-head">
+      <div><h3>Contributions</h3><p>Mugove and chegumi payments recorded for this person.</p></div>
+      {% if user|can:"finance.create" %}
+      <div class="contrib-actions">
+        <a class="btn btn-secondary btn-sm" href="{% url 'finance:transaction_create' %}?congregant={{ obj.pk }}&category=mugove">{% icon "plus" 14 %}Mugove</a>
+        <a class="btn btn-secondary btn-sm" href="{% url 'finance:transaction_create' %}?congregant={{ obj.pk }}&category=chegumi">{% icon "plus" 14 %}Chegumi</a>
+      </div>
+      {% endif %}
+    </div>
+    {% if contributions %}
+    <div class="contrib-totals">
+      {% for t in contribution_totals %}<span class="badge badge-blue">{{ t.name }} {{ t.total|money }} · {{ t.count }}</span>{% endfor %}
+      <span class="badge badge-green">Total {{ contribution_total|money }}</span>
+    </div>
+    <div class="sacr-list contrib-list">
+      {% for t in contributions %}
+      <div class="sacr">
+        <span class="ic">{% icon "wallet" 16 %}</span>
+        <div><b>{{ t.category.name }}</b><small>{{ t.date|date:"j M Y" }} · {{ t.account.name }}{% if t.reference %} · {{ t.reference }}{% endif %}</small></div>
+        <div class="acts"><b>{{ t.amount|money }}</b></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="contrib-empty">No contributions recorded yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <div class="profile-actions">
     {% if user|can:"congregants.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}
     {% if user|can:"congregants.delete" %}<button class="btn btn-danger" hx-get="{% crud_url cfg 'delete' obj.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}Delete</button>{% endif %}

@@ -410,3 +410,5 @@
   .fin-ledger-row { break-inside: avoid; }
   .fin-head { margin-bottom: 14px; }
 }
+
+[data-congregant-field][hidden] { display: none; }

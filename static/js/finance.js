@@ -123,6 +123,14 @@
     var payeeLabel = $("[data-fin-payee-label]", transactionForm);
     var categoryField = categorySelect ? categorySelect.closest(".fin-field") : null;
 
+    var congregantField = document.getElementById("congregant-field");
+    var applyCongregant = function () {
+      if (!congregantField || !categorySelect) return;
+      var option = categorySelect.options[categorySelect.selectedIndex];
+      congregantField.hidden = !(option && option.getAttribute("data-congregant") === "1");
+    };
+    if (categorySelect) categorySelect.addEventListener("change", applyCongregant);
+
     var applyKind = function (value) {
       value = value === "expense" ? "expense" : "income";
       kindInput.value = value;
@@ -145,6 +153,7 @@
       });
       var selected = categorySelect.options[categorySelect.selectedIndex];
       if (selected && selected.hidden) categorySelect.value = "";
+      applyCongregant();
     };
 
     typeButtons.forEach(function (button) {

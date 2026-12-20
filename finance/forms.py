@@ -1,12 +1,34 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.urls import reverse
+from core.widgets import LookupSelect
 from .models import FinanceAccount, FinanceCategory, FinanceTransaction
+
+
+class CategorySelect(forms.Select):
+    """Marks the default categories that need a congregant so the form can reveal that field."""
+
+    congregant_ids = frozenset()
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+        if str(value) in self.congregant_ids:
+            option["attrs"]["data-congregant"] = "1"
+        return option
+
+
+class CongregantChoice(forms.ModelChoiceField):
+    def label_from_instance(self, c):
+        return c.choice_label
 
 
 class FinanceTransactionForm(forms.ModelForm):
     class Meta:
         model = FinanceTransaction
-        fields = ["kind", "date", "account", "category", "reference", "description", "amount", "payer_payee", "notes", "status"]
+        fields = ["kind", "date", "account", "category", "congregant", "reference", "description", "amount", "payer_payee", "notes", "status"]
         labels = {
+            "congregant": "Congregant",
             "date": "Transaction date",
             "account": "Account",
             "category": "Category",
@@ -22,6 +44,7 @@ class FinanceTransactionForm(forms.ModelForm):
             "notes": "Optional supporting detail.",
         }
         widgets = {
+            "category": CategorySelect(),
             "date": forms.DateInput(attrs={"type": "date"}),
             "amount": forms.NumberInput(attrs={"min": "0.01", "step": "0.01", "inputmode": "decimal", "placeholder": "0.00"}),
             "reference": forms.TextInput(attrs={"placeholder": "e.g. RCPT-001", "maxlength": "60"}),
@@ -30,12 +53,18 @@ class FinanceTransactionForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 3, "placeholder": "Optional notes"}),
         }
 
-    def __init__(self, *args, parish=None, **kwargs):
+    def __init__(self, *args, parish=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.parish = parish
         if parish:
             self.fields["account"].queryset = parish.finance_accounts.filter(is_active=True)
-            self.fields["category"].queryset = parish.finance_categories.filter(is_active=True)
+            categories = parish.finance_categories.filter(is_active=True)
+            self.fields["category"].queryset = categories
+            self.fields["category"].widget.congregant_ids = frozenset(
+                str(pk) for pk in categories.exclude(system_key="").values_list("pk", flat=True)
+            )
+        self.setup_congregant(parish, user)
+        self.fields["description"].required = False
         self.fields["account"].empty_label = "Select an account"
         self.fields["category"].empty_label = "Select a category"
         if not self.is_bound and not self.instance.pk:
@@ -46,12 +75,60 @@ class FinanceTransactionForm(forms.ModelForm):
         self.fields["payer_payee"].required = False
         self.fields["notes"].required = False
 
+    def setup_congregant(self, parish, user):
+        from people.models import Congregant
+        from people.views import congregant_qs
+
+        people = Congregant.objects.none()
+        if parish:
+            people = Congregant.objects.filter(parish=parish)
+            if user is not None:
+                keep = Q(pk__in=congregant_qs(user, parish).values("pk"))
+                if self.instance.congregant_id:
+                    keep |= Q(pk=self.instance.congregant_id)
+                people = people.filter(keep)
+        widget = LookupSelect(
+            attrs={"class": "input"},
+            lookup_url=reverse("people:congregant_lookup"),
+            placeholder="Search congregants…",
+        )
+        field = CongregantChoice(
+            queryset=people, label="Congregant", required=False, empty_label="Choose a person", widget=widget,
+            help_text="Linked to Congregants. Not listed? Add the person under Congregants first.",
+        )
+        self.fields["congregant"] = field
+        if self.is_bound:
+            value = self.data.get(self.add_prefix("congregant"))
+        else:
+            value = self.initial.get("congregant") or self.instance.congregant_id
+        if not value:
+            return
+        try:
+            person = people.filter(pk=value).select_related("outstation").first()
+        except (ValidationError, ValueError):
+            person = None
+        if person:
+            bound = field.widget
+            bound.selected_label = person.choice_label
+            bound.selected_name = person.full_name
+            bound.selected_meta = person.lookup_meta
+            bound.selected_initials = person.initials
+            bound.include = str(person.pk)
+
     def clean(self):
         data = super().clean()
         category = data.get("category")
         kind = data.get("kind")
         if category and kind and category.kind != kind:
             self.add_error("category", "Choose a category for the selected transaction type.")
+        person = data.get("congregant")
+        if category and category.system_key and person:
+            if not (data.get("payer_payee") or "").strip():
+                data["payer_payee"] = person.full_name
+            if not (data.get("description") or "").strip():
+                data["description"] = f"{category.short_name} from {person.full_name}"
+        if not (data.get("description") or "").strip() and "description" not in self.errors:
+            self.add_error("description", "This field is required.")
         return data
 
 
@@ -75,6 +152,9 @@ class FinanceCategoryForm(forms.ModelForm):
     def __init__(self, *args, parish=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.parish = parish or getattr(self.instance, "parish", None)
+        if self.instance.pk and self.instance.system_key:
+            for name in ("kind", "name", "is_active"):
+                self.fields[name].disabled = True
 
     def clean(self):
         data = super().clean()

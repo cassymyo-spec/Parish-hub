@@ -83,6 +83,13 @@
           {% for error in form.category.errors %}<span class="fin-errors">{{ error }}</span>{% endfor %}
         </div>
 
+        <div class="fin-field full" id="congregant-field" data-congregant-field{% if not show_congregant %} hidden{% endif %}>
+          <label for="{{ form.congregant.id_for_label }}">{{ form.congregant.label }}</label>
+          {{ form.congregant }}
+          <span class="fin-help">Mugove and Chegumi are recorded against a congregant. Search by name or phone.</span>
+          {% for error in form.congregant.errors %}<span class="fin-errors">{{ error }}</span>{% endfor %}
+        </div>
+
         <div class="fin-field">
           <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }}</label>
           {{ form.amount }}

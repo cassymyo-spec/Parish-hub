@@ -33,10 +33,10 @@
         {% for c in income_categories %}
         <div class="fin-category-item{% if not c.is_active %} is-inactive{% endif %}">
           <div class="fin-category-copy">
-            <b>{{ c.name }}</b>
-            <span>{% if c.is_active %}Active for new transactions{% else %}Inactive · kept in history{% endif %}</span>
+            <b>{{ c.name }}{% if c.is_system %} <span class="badge badge-blue">Default</span>{% endif %}</b>
+            <span>{% if c.is_system %}Always available · asks for a congregant{% elif c.is_active %}Active for new transactions{% else %}Inactive · kept in history{% endif %}</span>
           </div>
-          {% if user|can:"finance.edit" %}
+          {% if user|can:"finance.edit" and not c.is_system %}
           <a class="fin-row-action" href="{% url 'finance:category_edit' c.pk %}" aria-label="Edit {{ c.name }}">{% icon "pencil" 14 %}<span>Edit</span></a>
           {% endif %}
         </div>
@@ -69,10 +69,10 @@
         {% for c in expense_categories %}
         <div class="fin-category-item{% if not c.is_active %} is-inactive{% endif %}">
           <div class="fin-category-copy">
-            <b>{{ c.name }}</b>
-            <span>{% if c.is_active %}Active for new transactions{% else %}Inactive · kept in history{% endif %}</span>
+            <b>{{ c.name }}{% if c.is_system %} <span class="badge badge-blue">Default</span>{% endif %}</b>
+            <span>{% if c.is_system %}Always available · asks for a congregant{% elif c.is_active %}Active for new transactions{% else %}Inactive · kept in history{% endif %}</span>
           </div>
-          {% if user|can:"finance.edit" %}
+          {% if user|can:"finance.edit" and not c.is_system %}
           <a class="fin-row-action" href="{% url 'finance:category_edit' c.pk %}" aria-label="Edit {{ c.name }}">{% icon "pencil" 14 %}<span>Edit</span></a>
           {% endif %}
         </div>

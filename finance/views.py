@@ -12,7 +12,7 @@ from accounts.permissions import is_htmx, require
 from accounts.services import current_parish, record
 from core.models import Parish
 from .forms import FinanceAccountForm, FinanceCategoryForm, FinanceTransactionForm
-from .models import FinanceAccount, FinanceCategory, FinanceTransaction
+from .models import FinanceAccount, FinanceCategory, FinanceTransaction, ensure_default_categories
 
 
 def parish_required(request):
@@ -213,9 +213,30 @@ def transaction_list(request):
     })
 
 
+def ensure_defaults(parish):
+    if parish.finance_categories.exclude(system_key="").count() < 2:
+        ensure_default_categories(parish)
+
+
+def transaction_initial(request, parish):
+    initial = {}
+    person = parse_uuid(request.GET.get("congregant"))
+    if person:
+        initial["congregant"] = person
+    key = request.GET.get("category")
+    if key:
+        category = parish.finance_categories.filter(system_key=key, is_active=True).first()
+        if category:
+            initial.update(category=category.pk, kind=category.kind)
+    return initial
+
+
 def transaction_form_context(parish, form, title):
+    category_value = form["category"].value()
+    show_congregant = bool(form["congregant"].errors) or str(category_value or "") in form.fields["category"].widget.congregant_ids
     return {
         "form": form,
+        "show_congregant": show_congregant,
         "title": title,
         "today": timezone.localdate(),
         "has_accounts": parish.finance_accounts.filter(is_active=True).exists(),
@@ -227,7 +248,8 @@ def transaction_form_context(parish, form, title):
 def transaction_create(request):
     parish = parish_required(request)
     if not parish: return render(request, "finance/empty.html")
-    form = FinanceTransactionForm(request.POST or None, parish=parish)
+    ensure_defaults(parish)
+    form = FinanceTransactionForm(request.POST or None, parish=parish, user=request.user, initial=transaction_initial(request, parish))
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.parish, obj.created_by, obj.updated_by = parish, request.user, request.user
@@ -245,7 +267,8 @@ def transaction_edit(request, pk):
     if obj.status == "void":
         messages.error(request, "Voided transactions cannot be edited.")
         return redirect("finance:transactions")
-    form = FinanceTransactionForm(request.POST or None, instance=obj, parish=parish)
+    ensure_defaults(parish)
+    form = FinanceTransactionForm(request.POST or None, instance=obj, parish=parish, user=request.user)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.updated_by = request.user
@@ -274,6 +297,7 @@ def transaction_delete(request, pk):
 def categories(request):
     parish = parish_required(request)
     if not parish: return render(request, "finance/empty.html")
+    ensure_defaults(parish)
     items = list(parish.finance_categories.all())
     return render(request, "finance/categories.html", {
         "categories": items,
@@ -319,6 +343,9 @@ def category_create(request):
 def category_edit(request, pk):
     parish = parish_required(request)
     obj = get_object_or_404(FinanceCategory, pk=pk, parish=parish)
+    if obj.system_key:
+        messages.info(request, f"{obj.short_name} is a default category and cannot be changed.")
+        return redirect("finance:categories")
     form = FinanceCategoryForm(request.POST or None, instance=obj, parish=parish)
     if request.method == "POST" and form.is_valid():
         form.save()

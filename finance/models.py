@@ -3,9 +3,18 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Sum
+from django.db.models import Q, Sum
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from django.utils import timezone
 from core.models import Parish, SyncModel
+
+MUGOVE, CHEGUMI = "mugove", "chegumi"
+SYSTEM_CATEGORIES = [
+    (MUGOVE, "Mugove (monthly subs)", "Mugove"),
+    (CHEGUMI, "Chegumi (tithe)", "Chegumi"),
+]
+SYSTEM_CATEGORY_SHORT = {key: short for key, _name, short in SYSTEM_CATEGORIES}
 
 
 class FinanceCategory(SyncModel):
@@ -14,13 +23,46 @@ class FinanceCategory(SyncModel):
     name = models.CharField(max_length=100)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
     is_active = models.BooleanField(default=True)
+    system_key = models.CharField(max_length=20, blank=True, default="", editable=False)
 
     class Meta:
         ordering = ["kind", "name"]
-        constraints = [models.UniqueConstraint(fields=["parish", "name", "kind"], name="uniq_finance_category_kind")]
+        constraints = [
+            models.UniqueConstraint(fields=["parish", "name", "kind"], name="uniq_finance_category_kind"),
+            models.UniqueConstraint(
+                fields=["parish", "system_key"], condition=~Q(system_key=""), name="uniq_finance_category_system_key",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.get_kind_display()} · {self.name}"
+
+    @property
+    def is_system(self):
+        return bool(self.system_key)
+
+    @property
+    def short_name(self):
+        return SYSTEM_CATEGORY_SHORT.get(self.system_key, self.name)
+
+
+def ensure_default_categories(parish):
+    """Mugove and Chegumi exist for every parish and always ask for a congregant."""
+    for key, name, _short in SYSTEM_CATEGORIES:
+        if FinanceCategory.objects.filter(parish=parish, system_key=key).exists():
+            continue
+        existing = FinanceCategory.objects.filter(parish=parish, kind="income", name=name).first()
+        if existing:
+            existing.system_key, existing.is_active = key, True
+            existing.save(update_fields=["system_key", "is_active", "updated_at"])
+        else:
+            FinanceCategory.objects.create(parish=parish, kind="income", name=name, system_key=key)
+
+
+@receiver(post_save, sender=Parish)
+def create_default_categories(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        ensure_default_categories(instance)
 
 
 class FinanceAccount(SyncModel):
@@ -62,6 +104,7 @@ class FinanceTransaction(SyncModel):
     description = models.CharField(max_length=255)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     payer_payee = models.CharField(max_length=160, blank=True)
+    congregant = models.ForeignKey("people.Congregant", null=True, blank=True, on_delete=models.PROTECT, related_name="finance_transactions")
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=8, choices=STATUS, default="posted", db_index=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_entries")
@@ -83,6 +126,13 @@ class FinanceTransaction(SyncModel):
             errors["category"] = "Category type must match the transaction type."
         if self.account_id and self.date and self.date < self.account.opening_date:
             errors["date"] = "Transaction date cannot be earlier than this account's opening date."
+        if self.category_id and not self.category.system_key:
+            self.congregant = None
+        elif self.category_id:
+            if not self.congregant_id:
+                errors["congregant"] = f"Select the congregant this {self.category.short_name} payment is from."
+            elif self.parish_id and self.congregant.parish_id != self.parish_id:
+                errors["congregant"] = "Select a congregant belonging to this parish."
         if errors:
             raise ValidationError(errors)
 

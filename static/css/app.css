@@ -939,3 +939,8 @@ body .select{background-color:var(--field)}
 .camera-shutter:active{transform:scale(.92)}
 .camera-shutter:disabled{opacity:.35;cursor:default}
 .camera-shutter[hidden],.camera-bar [hidden]{display:none}
+
+.contrib-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.contrib-totals { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.contrib-list { max-height: 300px; overflow-y: auto; padding: 2px; }
+.contrib-empty { margin: 0; font-size: 13px; color: var(--muted); }

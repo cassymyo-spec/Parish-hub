@@ -192,3 +192,102 @@ class FinanceViewTests(TestCase):
         dashboard = self.client.get(reverse("finance:dashboard"))
         self.assertEqual(dashboard.status_code, 200)
         self.assertNotContains(dashboard, "legend-income")
+
+
+class CongregantPaymentTests(TestCase):
+    def setUp(self):
+        from people.models import Congregant
+        self.parish = Parish.objects.create(name="St Paul's")
+        self.user = User.objects.create_user(
+            "treasurer@example.org", "Strong-pass-123", first_name="Tari", last_name="Treasurer",
+            parish=self.parish, role=Role.objects.get(name="Parish Admin"),
+        )
+        self.cash = FinanceAccount.objects.create(parish=self.parish, name="Main Cash", opening_date=date(2026, 1, 1))
+        self.mugove = FinanceCategory.objects.get(parish=self.parish, system_key="mugove")
+        self.chegumi = FinanceCategory.objects.get(parish=self.parish, system_key="chegumi")
+        self.offerings = FinanceCategory.objects.create(parish=self.parish, name="Offerings", kind="income")
+        self.person = Congregant.objects.create(parish=self.parish, first_name="Tendai", last_name="Moyo")
+        self.client.force_login(self.user)
+
+    def payload(self, category, **extra):
+        data = {
+            "kind": "income", "date": "2026-02-01", "account": str(self.cash.pk), "category": str(category.pk),
+            "amount": "20.00", "status": "posted", "reference": "", "description": "", "payer_payee": "", "notes": "",
+        }
+        data.update(extra)
+        return data
+
+    def test_default_categories_exist_for_every_parish_and_are_not_duplicated(self):
+        from .models import ensure_default_categories
+        ensure_default_categories(self.parish)
+        keys = list(FinanceCategory.objects.filter(parish=self.parish).exclude(system_key="").values_list("system_key", flat=True))
+        self.assertCountEqual(keys, ["mugove", "chegumi"])
+        self.assertTrue(all(FinanceCategory.objects.get(parish=self.parish, system_key=k).kind == "income" for k in keys))
+
+    def test_mugove_requires_a_congregant(self):
+        response = self.client.post(reverse("finance:transaction_create"), self.payload(self.mugove))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select the congregant")
+        self.assertEqual(FinanceTransaction.objects.count(), 0)
+
+    def test_mugove_and_chegumi_save_against_the_congregant(self):
+        for category in (self.mugove, self.chegumi):
+            response = self.client.post(
+                reverse("finance:transaction_create"), self.payload(category, congregant=str(self.person.pk)),
+            )
+            self.assertEqual(response.status_code, 302)
+        rows = FinanceTransaction.objects.filter(congregant=self.person)
+        self.assertEqual(rows.count(), 2)
+        row = rows.get(category=self.mugove)
+        self.assertEqual(row.payer_payee, "Tendai Moyo")
+        self.assertEqual(row.description, "Mugove from Tendai Moyo")
+
+    def test_other_categories_ignore_the_congregant(self):
+        response = self.client.post(
+            reverse("finance:transaction_create"), self.payload(self.offerings, description="Sunday", congregant=str(self.person.pk)),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(FinanceTransaction.objects.get().congregant)
+
+    def test_form_marks_default_categories_and_hides_field_for_others(self):
+        response = self.client.get(reverse("finance:transaction_create"))
+        self.assertContains(response, 'data-congregant="1"', count=2)
+        self.assertContains(response, 'id="congregant-field"')
+        self.assertContains(response, "data-congregant-field hidden")
+
+    def test_prefill_from_congregant_profile_links(self):
+        url = reverse("finance:transaction_create") + f"?congregant={self.person.pk}&category=chegumi"
+        response = self.client.get(url)
+        self.assertContains(response, "Tendai Moyo")
+        self.assertNotContains(response, "data-congregant-field hidden")
+
+    def test_default_categories_cannot_be_edited(self):
+        response = self.client.post(reverse("finance:category_edit", args=[self.mugove.pk]), {"kind": "income", "name": "Renamed"})
+        self.assertEqual(response.status_code, 302)
+        self.mugove.refresh_from_db()
+        self.assertEqual(self.mugove.name, "Mugove (monthly subs)")
+
+    def test_congregant_detail_lists_all_posted_transactions(self):
+        for category, amount in ((self.mugove, "10.00"), (self.mugove, "15.00"), (self.chegumi, "40.00")):
+            FinanceTransaction.objects.create(
+                parish=self.parish, account=self.cash, category=category, kind="income", date=date(2026, 2, 1),
+                description="x", amount=Decimal(amount), congregant=self.person,
+            )
+        FinanceTransaction.objects.create(
+            parish=self.parish, account=self.cash, category=self.mugove, kind="income", date=date(2026, 2, 2),
+            description="draft", amount=Decimal("99.00"), congregant=self.person, status="draft",
+        )
+        response = self.client.get(reverse("people:congregant_detail", args=[self.person.pk]))
+        self.assertContains(response, "Contributions")
+        self.assertContains(response, "$65.00")
+        self.assertContains(response, "$40.00")
+        self.assertNotContains(response, "$99.00")
+
+    def test_congregant_with_payments_cannot_be_deleted(self):
+        from django.db.models import ProtectedError
+        FinanceTransaction.objects.create(
+            parish=self.parish, account=self.cash, category=self.mugove, kind="income", date=date(2026, 2, 1),
+            description="x", amount=Decimal("10.00"), congregant=self.person,
+        )
+        with self.assertRaises(ProtectedError):
+            self.person.delete()
