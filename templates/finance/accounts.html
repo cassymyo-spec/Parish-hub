@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/finance.css' %}">{% endblock %}
+{% block content %}
+<div class="finance-wrap">
+  <section class="fin-head">
+    <div class="fin-head-copy">
+      <h1>Accounts</h1>
+      <p>Cash and bank accounts that hold parish funds and feed the cashbook.</p>
+    </div>
+    <div class="fin-actions">
+      {% if user|can:"finance.create" %}
+      <a class="btn btn-primary" href="{% url 'finance:account_create' %}" hx-get="{% url 'finance:account_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}<span>Add account</span></a>
+      {% endif %}
+    </div>
+  </section>
+
+  {% include "finance/_tabs.html" with active="accounts" %}
+
+  {% if accounts %}
+  <article class="fin-panel fin-account-summary">
+    <div class="fin-account-summary-copy">
+      <span>Total active balance</span>
+      <strong>{{ active_total|money }}</strong>
+    </div>
+    <div class="fin-account-summary-meta">
+      <div><b>{{ active_count }}</b><span>Active account{{ active_count|pluralize }}</span></div>
+      <div><b>{{ inactive_count }}</b><span>Inactive account{{ inactive_count|pluralize }}</span></div>
+    </div>
+  </article>
+
+  <section class="fin-account-grid">
+    {% for row in accounts %}
+    <article class="fin-account-card{% if not row.account.is_active %} is-inactive{% endif %}">
+      <div class="fin-account-card-top">
+        <span class="fin-account-icon {% if row.account.account_type == 'bank' %}is-bank{% endif %}">{% if row.account.account_type == 'bank' %}{% icon "landmark" 18 %}{% else %}{% icon "wallet" 18 %}{% endif %}</span>
+        <span class="fin-status {% if row.account.is_active %}is-posted{% else %}is-void{% endif %}">{{ row.account.is_active|yesno:"Active,Inactive" }}</span>
+      </div>
+      <h3>{{ row.account.name }}</h3>
+      <span class="fin-account-kind">{{ row.account.get_account_type_display }} account · opened {{ row.account.opening_date|date:"d M Y" }}</span>
+      <div class="fin-account-balance">
+        <small>Current balance</small>
+        <strong>{{ row.balance|money }}</strong>
+      </div>
+      <div class="fin-account-meta">
+        <span>Opening: {{ row.account.opening_balance|money }}</span>
+        {% if user|can:"finance.edit" %}
+        <a class="btn btn-secondary" href="{% url 'finance:account_edit' row.account.pk %}">{% icon "pencil" 14 %}<span>Edit</span></a>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  {% else %}
+  <article class="fin-panel">
+    <div class="fin-empty-state fin-empty-state-lg">
+      <span class="fin-empty-icon">{% icon "landmark" 22 %}</span>
+      <h3>No finance accounts yet</h3>
+      <p>Add a cash or bank account with its opening balance. Every transaction is recorded against an account.</p>
+      {% if user|can:"finance.create" %}
+      <div class="fin-empty-actions"><a class="btn btn-primary" href="{% url 'finance:account_create' %}" hx-get="{% url 'finance:account_create' %}" hx-target="#modal-root">{% icon "plus" 16 %}<span>Add account</span></a></div>
+      {% endif %}
+    </div>
+  </article>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/finance.js' %}" defer></script>{% endblock %}

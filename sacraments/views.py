@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from django.db.models import Q
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
 from accounts.permissions import require
@@ -38,13 +40,17 @@ def year_extras(queryset):
     return extras
 
 
+def scan_context(obj):
+    return {"certificate_file": obj.certificate_file, "certificate_is_image": obj.certificate_is_image}
+
+
 def rows_baptism(request, obj):
     c = obj.congregant
     return {"fields": [
         ("Person", c.full_name), ("Date", obj.date), ("Place", obj.place), ("Baptised by", obj.minister),
         ("Father", obj.father_name), ("Mother", obj.mother_name), ("Godparents", obj.godparents),
         ("Register no.", obj.register_no), ("Certificate no.", obj.certificate_no), ("Notes", obj.notes),
-    ], "person": c}
+    ], "person": c, **scan_context(obj)}
 
 
 def rows_confirmation(request, obj):
@@ -53,7 +59,7 @@ def rows_confirmation(request, obj):
         ("Person", c.full_name), ("Date", obj.date), ("Place", obj.place), ("Confirmed by", obj.minister),
         ("Confirmation name", obj.confirmation_name), ("Sponsor", obj.sponsor),
         ("Register no.", obj.register_no), ("Certificate no.", obj.certificate_no), ("Notes", obj.notes),
-    ], "person": c}
+    ], "person": c, **scan_context(obj)}
 
 
 def rows_marriage(request, obj):
@@ -61,7 +67,7 @@ def rows_marriage(request, obj):
         ("Groom", obj.groom_name), ("Bride", obj.bride_name), ("Date", obj.date), ("Place", obj.place),
         ("Officiating minister", obj.minister), ("Witnesses", obj.witnesses),
         ("Register no.", obj.register_no), ("Certificate no.", obj.certificate_no), ("Notes", obj.notes),
-    ], "person": None}
+    ], "person": None, **scan_context(obj)}
 
 
 def initial_for(*keys):
@@ -86,7 +92,12 @@ baptisms = Resource(
     extras=year_extras(person_scoped(Baptism)), search=["congregant__first_name", "congregant__last_name", "certificate_no", "register_no", "minister"],
     search_hint="Search name, certificate or register no.", tab_active="sacraments:baptism_list", detail_ctx=rows_baptism,
     initial=initial_for("congregant"),
-    layout=["Who", ["congregant"], "Baptism", ["date", "place"], ["minister", "register_no"], "Family", ["father_name", "mother_name"], ["godparents"], ["notes"]],
+    layout=[
+        "Who", ["congregant"],
+        "Baptism", ["date", "place"], ["minister", "register_no"],
+        ["father_name", "mother_name"], ["godparents"], ["notes"],
+        "Certificate copy", ["certificate_file"],
+    ],
     **COMMON,
 )
 confirmations = Resource(
@@ -95,7 +106,12 @@ confirmations = Resource(
     extras=year_extras(person_scoped(Confirmation)), search=["congregant__first_name", "congregant__last_name", "certificate_no", "register_no", "minister"],
     search_hint="Search name, certificate or register no.", tab_active="sacraments:confirmation_list", detail_ctx=rows_confirmation,
     initial=initial_for("congregant"),
-    layout=["Who", ["congregant"], "Confirmation", ["date", "place"], ["minister", "register_no"], ["confirmation_name", "sponsor"], ["notes"]],
+    layout=[
+        "Who", ["congregant"],
+        "Confirmation", ["date", "place"], ["minister", "register_no"],
+        ["confirmation_name", "sponsor"], ["notes"],
+        "Certificate copy", ["certificate_file"],
+    ],
     **COMMON,
 )
 marriages = Resource(
@@ -104,7 +120,11 @@ marriages = Resource(
     extras=year_extras(marriage_qs), search=["groom_name", "bride_name", "certificate_no", "register_no", "minister"],
     search_hint="Search spouse, certificate or register no.", tab_active="sacraments:marriage_list", detail_ctx=rows_marriage,
     initial=initial_for(),
-    layout=["Couple", ["groom", "groom_name"], ["bride", "bride_name"], "Marriage", ["date", "place"], ["minister", "register_no"], ["witnesses"], ["notes"]],
+    layout=[
+        "Couple", ["groom", "bride"], ["groom_name", "bride_name"],
+        "Marriage", ["date", "place"], ["minister", "register_no"], ["witnesses"], ["notes"],
+        "Certificate copy", ["certificate_file"],
+    ],
     **COMMON,
 )
 
@@ -121,3 +141,22 @@ def certificate(request, kind, pk):
     obj = get_object_or_404(cfg.queryset(request.user, parish), pk=pk)
     record(request.user, "printed", "Certificate", obj.certificate_no, str(obj))
     return render(request, f"sacraments/certificate_{kind}.html", {"obj": obj, "parish": parish, "kind": kind})
+
+
+@require("sacraments.view")
+def certificate_file(request, kind, pk):
+    cfg = BY_KIND.get(kind)
+    if cfg is None:
+        raise Http404
+    parish = current_parish(request.user)
+    obj = get_object_or_404(cfg.queryset(request.user, parish), pk=pk)
+    if not obj.certificate_file:
+        raise Http404
+    extension = Path(obj.certificate_file.name).suffix.lower()
+    filename = f"{obj.certificate_no or 'certificate'}{extension}"
+    return FileResponse(
+        obj.certificate_file.open("rb"),
+        as_attachment=False,
+        filename=filename,
+        content_type=obj.certificate_content_type,
+    )

@@ -1,4 +1,4 @@
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = "ph-static-" + VERSION;
 const PAGES = "ph-pages-" + VERSION;
 const SHELL = [{% for u in precache %}"{{ u }}", {% endfor %}"/offline/"];

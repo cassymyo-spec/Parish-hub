@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Parish Hub">
 <script>try{var t=localStorage.getItem("ph-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");var a=localStorage.getItem("ph-accent")||"blue",p={blue:["#315f9b","#edf3fa","#244f83"],indigo:["#5554a6","#f0effb","#45448d"],forest:["#426b55","#edf3ee","#31543f"],rose:["#a34f68","#faeef2","#873d55"]}[a]||["#315f9b","#edf3fa","#244f83"];document.documentElement.style.setProperty("--accent",p[0]);document.documentElement.style.setProperty("--accent-soft",p[1]);document.documentElement.style.setProperty("--accent-ink",p[2])}catch(e){}</script>
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
+{% block extra_head %}{% endblock %}
 <script src="{% static 'js/htmx.min.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}" defer></script>
 </head>
@@ -71,5 +72,6 @@
 <div class="page-loader" id="page-loader" aria-live="polite" aria-label="Loading" aria-hidden="true"><div class="page-loader-card"><span class="page-loader-spinner" aria-hidden="true"></span><span>Loading…</span></div></div>
 <div class="toast-host" id="toasts" aria-live="polite"></div>
 {{ flash|json_script:"flash-data" }}
+{% block extra_scripts %}{% endblock %}
 </body>
 </html>

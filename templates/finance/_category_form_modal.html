@@ -1,0 +1,34 @@
+{% extends "partials/modal.html" %}
+{% load ui %}
+{% block title %}Add category{% endblock %}
+{% block content %}
+<form class="modal-body fin-form fin-simple-form" method="post" action="{% url 'finance:category_create' %}" hx-post="{% url 'finance:category_create' %}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="fin-modal-error" role="alert">{{ error }}</div>{% endfor %}
+  {% for field in form %}
+    {% if field.name == "is_active" %}
+    <div>
+      <label class="fin-check-field" for="{{ field.id_for_label }}">
+        {{ field }}
+        <span class="fin-check-copy">
+          <b>{{ field.label }}</b>
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+        </span>
+      </label>
+      {% for error in field.errors %}<span class="fin-errors">{{ error }}</span>{% endfor %}
+    </div>
+    {% else %}
+    <div class="fin-field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<span class="fin-help">{{ field.help_text }}</span>{% endif %}
+      {% for error in field.errors %}<span class="fin-errors">{{ error }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  <div class="modal-foot sticky">
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-primary" type="submit">{% icon "plus" 16 %}<span>Save category</span></button>
+  </div>
+</form>
+{% endblock %}

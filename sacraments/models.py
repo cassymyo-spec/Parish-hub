@@ -1,8 +1,33 @@
+import uuid
+from pathlib import Path
+
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
 from core.models import Parish, SyncModel
 from people.models import Congregant
+
+CERTIFICATE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png", "webp"]
+CERTIFICATE_MAX_BYTES = 10 * 1024 * 1024
+CERTIFICATE_TYPES = {
+    ".pdf": "application/pdf",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def validate_certificate_size(file):
+    if file.size > CERTIFICATE_MAX_BYTES:
+        raise ValidationError("The certificate file must be 10 MB or smaller.")
+
+
+def certificate_upload_to(instance, filename):
+    ext = Path(filename).suffix.lower()
+    return f"certificates/{instance.parish_id or 'parish'}/{uuid.uuid4().hex}{ext}"
 
 
 class Certified(models.Model):
@@ -10,9 +35,25 @@ class Certified(models.Model):
 
     PREFIX = "CRT"
     certificate_no = models.CharField(max_length=24, blank=True, editable=False)
+    certificate_file = models.FileField(
+        "Certificate copy",
+        upload_to=certificate_upload_to,
+        blank=True,
+        validators=[FileExtensionValidator(CERTIFICATE_EXTENSIONS), validate_certificate_size],
+    )
 
     class Meta:
         abstract = True
+
+    @property
+    def certificate_is_image(self):
+        return bool(self.certificate_file) and Path(self.certificate_file.name).suffix.lower() in {
+            ".jpg", ".jpeg", ".png", ".webp",
+        }
+
+    @property
+    def certificate_content_type(self):
+        return CERTIFICATE_TYPES.get(Path(self.certificate_file.name).suffix.lower(), "application/octet-stream")
 
     def save(self, *args, **kwargs):
         if not self.certificate_no:

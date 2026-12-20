@@ -209,7 +209,9 @@ class Resource:
             return fail("Set up the parish first.")
         creating = obj is None
         initial = self.initial(request, parish) if creating and self.initial else None
-        form = self.form(request.POST or None, instance=obj, parish=parish, user=request.user, initial=initial)
+        data = request.POST if request.method == "POST" else None
+        files = request.FILES if request.method == "POST" else None
+        form = self.form(data, files, instance=obj, parish=parish, user=request.user, initial=initial)
         extra = self.make_extra(request, parish, obj)
         if request.method == "POST":
             form_ok = form.is_valid()

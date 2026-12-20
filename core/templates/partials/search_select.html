@@ -1,0 +1,38 @@
+{% load ui %}
+<div class="lookup" data-lookup data-lookup-url="{{ widget.lookup_url }}" data-lookup-scope="{{ widget.scope }}" data-lookup-include="{{ widget.include }}" data-lookup-placeholder="{{ widget.placeholder }}">
+  <input type="hidden" name="{{ widget.name }}" value="{{ widget.value }}" data-lookup-value>
+  {% if widget.attrs.disabled %}
+  <div class="lookup-control is-disabled">
+    <span class="lookup-avatar">{{ widget.selected_initials }}</span>
+    <span class="lookup-selected-text">
+      <b>{{ widget.selected_name|default:widget.selected_label }}</b>
+      <small>{{ widget.selected_meta }}</small>
+    </span>
+  </div>
+  {% else %}
+  <div class="lookup-control" data-lookup-control>
+    <span class="lookup-selected" data-lookup-selected {% if not widget.selected_label %}hidden{% endif %}>
+      <span class="lookup-avatar" data-lookup-avatar>{{ widget.selected_initials }}</span>
+      <span class="lookup-selected-text">
+        <b data-lookup-label>{{ widget.selected_name|default:widget.selected_label }}</b>
+        <small data-lookup-meta>{{ widget.selected_meta }}</small>
+      </span>
+      <button type="button" class="lookup-clear" data-lookup-clear aria-label="Clear selection">×</button>
+    </span>
+    <span class="lookup-search-wrap">
+      <span class="lookup-search-icon">{% icon "search" 15 %}</span>
+      <input class="lookup-search" id="{{ widget.attrs.id }}" type="text" autocomplete="off" spellcheck="false" placeholder="{% if widget.selected_label %}Change…{% else %}{{ widget.placeholder }}{% endif %}" data-lookup-search aria-label="{{ widget.placeholder }}" aria-expanded="false">
+    </span>
+    <span class="lookup-caret" aria-hidden="true">⌄</span>
+  </div>
+  <div class="lookup-menu" data-lookup-menu hidden>
+    <div class="lookup-menu-head">{% icon "users-round" 14 %}<span>Congregants register</span></div>
+    <div class="lookup-results" data-lookup-results role="listbox"></div>
+    <div class="lookup-empty" data-lookup-empty hidden>
+      <p>No matching congregant found.</p>
+      <span>Check the spelling or add them under <a href="/congregants/" target="_blank" rel="noopener">Congregants</a>.</span>
+    </div>
+    <p class="lookup-more" data-lookup-more hidden>Keep typing to narrow the list.</p>
+  </div>
+  {% endif %}
+</div>

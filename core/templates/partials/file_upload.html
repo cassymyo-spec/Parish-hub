@@ -1,0 +1,25 @@
+{% load ui %}
+<div class="upload-box" data-upload>
+  <div class="upload-drop" data-upload-drop>
+    <span class="upload-icon">{% icon "upload" 20 %}</span>
+    <div class="upload-copy">
+      <b data-upload-name>Drop the certificate here or choose a file</b>
+      <small>Image or PDF, optional · up to 10 MB</small>
+    </div>
+    <div class="upload-actions">
+      <label class="btn btn-secondary btn-sm" for="{{ widget.attrs.id }}">{% icon "upload" 15 %} Choose file</label>
+      <button type="button" class="btn btn-secondary btn-sm upload-camera-btn" data-upload-camera>{% icon "camera" 15 %} Take photo</button>
+    </div>
+  </div>
+  <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %} data-upload-input>
+  <input type="file" accept="image/*" capture="environment" class="upload-camera-input" name="{{ widget.name }}" data-upload-camera-input tabindex="-1" aria-hidden="true">
+  <div class="upload-preview" data-upload-preview hidden></div>
+  {% if widget.is_initial %}
+  <div class="upload-current">
+    <span>Current file: <a href="{{ widget.current_url }}" target="_blank" rel="noopener">View certificate</a></span>
+    {% if not widget.required %}
+    <label class="upload-clear"><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}> {{ widget.clear_checkbox_label }}</label>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>

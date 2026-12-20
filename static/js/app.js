@@ -85,6 +85,298 @@
     $$('[data-picker]', scope || document).forEach(function (root) { syncPicker(root); });
   }
 
+  function closeLookup(root) {
+    var menu = $('[data-lookup-menu]', root), search = $('[data-lookup-search]', root);
+    if (menu) menu.hidden = true;
+    root.classList.remove('is-open');
+    if (search) search.setAttribute('aria-expanded', 'false');
+  }
+  function closeLookups(scope) {
+    $$('[data-lookup].is-open', scope || document).forEach(closeLookup);
+  }
+  function initLookups(scope) {
+    $$('[data-lookup]', scope || document).forEach(function (root) {
+      if (root.dataset.lookupReady) return;
+      root.dataset.lookupReady = '1';
+      var hidden = $('[data-lookup-value]', root), search = $('[data-lookup-search]', root),
+          menu = $('[data-lookup-menu]', root), results = $('[data-lookup-results]', root),
+          empty = $('[data-lookup-empty]', root), more = $('[data-lookup-more]', root),
+          selected = $('[data-lookup-selected]', root), label = $('[data-lookup-label]', root),
+          avatar = $('[data-lookup-avatar]', root), metaNode = $('[data-lookup-meta]', root),
+          control = $('[data-lookup-control]', root);
+      if (!hidden || !search) return;
+      var timer = null, controller = null, seq = 0, active = -1;
+      function positionMenu() {
+        if (!menu || menu.hidden || !control) return;
+        var rect = control.getBoundingClientRect();
+        var width = Math.max(rect.width, 260);
+        var left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        var below = rect.bottom + 6, above = rect.top - 6;
+        var spaceBelow = window.innerHeight - below - 8, spaceAbove = above - 8;
+        menu.style.position = 'fixed';
+        menu.style.left = left + 'px';
+        menu.style.width = width + 'px';
+        menu.style.right = 'auto';
+        if (spaceBelow < 190 && spaceAbove > spaceBelow) {
+          menu.style.top = 'auto';
+          menu.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
+          menu.style.maxHeight = Math.max(140, Math.min(300, spaceAbove)) + 'px';
+        } else {
+          menu.style.bottom = 'auto';
+          menu.style.top = below + 'px';
+          menu.style.maxHeight = Math.max(140, Math.min(300, spaceBelow)) + 'px';
+        }
+      }
+      function openMenu() {
+        if (!menu) return;
+        menu.hidden = false;
+        root.classList.add('is-open');
+        search.setAttribute('aria-expanded', 'true');
+        positionMenu();
+      }
+      function setSelected(id, name, meta, initials) {
+        hidden.value = id || '';
+        if (selected) {
+          if (label) label.textContent = name || '';
+          if (metaNode) metaNode.textContent = meta || '';
+          if (avatar) avatar.textContent = initials || '';
+          selected.hidden = !id;
+        }
+        search.value = '';
+        search.placeholder = id ? 'Change…' : (root.getAttribute('data-lookup-placeholder') || 'Search congregants…');
+        hidden.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      function options() { return $$('[data-lookup-option]', root).filter(function (o) { return !o.hidden; }); }
+      function highlight(index) {
+        var list = options();
+        if (!list.length) { active = -1; return; }
+        active = (index + list.length) % list.length;
+        list.forEach(function (option, i) { option.classList.toggle('is-active', i === active); });
+        var current = list[active];
+        if (current && current.scrollIntoView) current.scrollIntoView({ block: 'nearest' });
+      }
+      function render(items, hasMore) {
+        results.innerHTML = '';
+        active = -1;
+        items.forEach(function (item) {
+          var option = document.createElement('button');
+          option.type = 'button';
+          option.className = 'lookup-option';
+          option.setAttribute('role', 'option');
+          option.setAttribute('data-lookup-option', '');
+          option.dataset.id = item.id;
+          option.dataset.name = item.name || item.label;
+          option.dataset.meta = item.meta || '';
+          option.dataset.initials = item.initials || '';
+          var optionAvatar = document.createElement('span');
+          optionAvatar.className = 'lookup-option-avatar';
+          optionAvatar.textContent = item.initials || '';
+          var text = document.createElement('span');
+          text.className = 'lookup-option-text';
+          var strong = document.createElement('b');
+          strong.textContent = item.name || item.label;
+          var small = document.createElement('small');
+          small.textContent = item.meta || '';
+          text.appendChild(strong);
+          text.appendChild(small);
+          var check = document.createElement('span');
+          check.className = 'lookup-option-check';
+          check.setAttribute('aria-hidden', 'true');
+          check.textContent = '✓';
+          option.appendChild(optionAvatar);
+          option.appendChild(text);
+          option.appendChild(check);
+          if (String(hidden.value) === String(item.id)) option.classList.add('is-selected');
+          results.appendChild(option);
+        });
+        if (empty) empty.hidden = items.length !== 0;
+        if (more) more.hidden = !hasMore;
+        openMenu();
+      }
+      function load(query) {
+        var url = root.getAttribute('data-lookup-url');
+        if (!url) return;
+        var params = new URLSearchParams();
+        params.set('q', query || '');
+        var scope = root.getAttribute('data-lookup-scope');
+        if (scope) params.set('scope', scope);
+        var include = root.getAttribute('data-lookup-include');
+        if (include) params.set('include', include);
+        var mine = ++seq;
+        if (controller) controller.abort();
+        controller = window.AbortController ? new AbortController() : null;
+        fetch(url + '?' + params.toString(), {
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          signal: controller ? controller.signal : undefined
+        }).then(function (response) {
+          return response.ok ? response.json() : { results: [], more: false };
+        }).then(function (data) {
+          if (mine !== seq) return;
+          render(data.results || [], !!data.more);
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          render([], false);
+        });
+      }
+      function choose(option) {
+        if (!option) return;
+        setSelected(option.dataset.id, option.dataset.name, option.dataset.meta, option.dataset.initials);
+        closeLookup(root);
+        search.blur();
+      }
+      function queueLoad() {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () { load(search.value.trim()); }, 180);
+      }
+      search.addEventListener('focus', function () { openMenu(); load(search.value.trim()); });
+      search.addEventListener('input', function () { openMenu(); queueLoad(); });
+      search.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); highlight(active + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(active - 1); }
+        else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(options()[active]); }
+        else if (e.key === 'Escape') { closeLookup(root); search.blur(); }
+      });
+      root.addEventListener('click', function (e) {
+        var option = e.target.closest && e.target.closest('[data-lookup-option]');
+        if (option) { choose(option); return; }
+        var clear = e.target.closest && e.target.closest('[data-lookup-clear]');
+        if (clear) {
+          e.preventDefault();
+          setSelected('', '', '', '');
+          search.focus();
+          openMenu();
+          load('');
+          return;
+        }
+        if (control && control.contains(e.target) && e.target !== search) search.focus();
+      });
+      window.addEventListener('resize', function () { if (menu && !menu.hidden) positionMenu(); });
+      document.addEventListener('scroll', function (e) {
+        if (!menu || menu.hidden) return;
+        if (e.target && e.target.closest && e.target.closest('[data-lookup-menu]')) return;
+        closeLookup(root);
+      }, true);
+    });
+  }
+
+  function initUploads(scope) {
+    $$('[data-upload]', scope || document).forEach(function (root) {
+      if (root.dataset.uploadReady) return;
+      root.dataset.uploadReady = '1';
+      var input = $('[data-upload-input]', root), cameraInput = $('[data-upload-camera-input]', root),
+          cameraBtn = $('[data-upload-camera]', root), nameNode = $('[data-upload-name]', root),
+          preview = $('[data-upload-preview]', root), drop = $('[data-upload-drop]', root);
+      if (!input) return;
+      var objectUrl = null;
+      function clearPreviewUrl() {
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+      }
+      function showFile(file) {
+        if (!preview) return;
+        clearPreviewUrl();
+        preview.innerHTML = '';
+        if (!file) {
+          preview.hidden = true;
+          if (nameNode) nameNode.textContent = 'Drop the certificate here or choose a file';
+          return;
+        }
+        if (nameNode) nameNode.textContent = file.name || 'Certificate selected';
+        preview.hidden = false;
+        var row = document.createElement('div');
+        row.className = 'upload-file';
+        var isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name || '');
+        var isImage = !isPdf && ((file.type || '').indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name || ''));
+        if (isImage) {
+          objectUrl = URL.createObjectURL(file);
+          var img = document.createElement('img');
+          img.src = objectUrl;
+          img.alt = 'Selected certificate preview';
+          row.appendChild(img);
+        } else {
+          var badge = document.createElement('span');
+          badge.className = 'upload-file-icon';
+          badge.textContent = isPdf ? 'PDF' : 'FILE';
+          row.appendChild(badge);
+        }
+        var meta = document.createElement('div');
+        meta.className = 'upload-file-meta';
+        var strong = document.createElement('b');
+        strong.textContent = file.name || 'Certificate file';
+        var small = document.createElement('small');
+        small.textContent = isPdf ? 'PDF document' : (isImage ? 'Image' : 'File');
+        meta.appendChild(strong);
+        meta.appendChild(small);
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-ghost btn-sm';
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', function () {
+          input.value = '';
+          if (cameraInput) cameraInput.value = '';
+          showFile(null);
+        });
+        row.appendChild(meta);
+        row.appendChild(remove);
+        preview.appendChild(row);
+      }
+      input.addEventListener('change', function () {
+        if (input.files && input.files.length) {
+          if (cameraInput) cameraInput.value = '';
+          showFile(input.files[0]);
+        }
+      });
+      if (cameraInput) {
+        cameraInput.addEventListener('change', function () {
+          if (cameraInput.files && cameraInput.files.length) {
+            input.value = '';
+            showFile(cameraInput.files[0]);
+          }
+        });
+      }
+      if (cameraBtn) cameraBtn.addEventListener('click', function () {
+        if (cameraInput) cameraInput.click();
+      });
+      if (drop) {
+        ['dragenter', 'dragover'].forEach(function (name) {
+          drop.addEventListener(name, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            drop.classList.add('is-dragging');
+          });
+        });
+        ['dragleave', 'dragend'].forEach(function (name) {
+          drop.addEventListener(name, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            drop.classList.remove('is-dragging');
+          });
+        });
+        drop.addEventListener('drop', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          drop.classList.remove('is-dragging');
+          var files = e.dataTransfer && e.dataTransfer.files;
+          if (!files || !files.length) return;
+          var file = files[0];
+          try {
+            var transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+          } catch (err) {
+            try { input.files = files; } catch (err2) { return; }
+          }
+          if (cameraInput) cameraInput.value = '';
+          showFile(input.files[0]);
+        });
+        drop.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('button, label, a')) return;
+          input.click();
+        });
+      }
+    });
+  }
+
   function closeModal() {
     var root = modalRoot();
     if (root) root.innerHTML = "";
@@ -266,10 +558,12 @@
     if (e.target && e.target.id === "modal-root") {
       syncClergy(e.target);
       initPickers(e.target);
+      initLookups(e.target);
+      initUploads(e.target);
       syncFill(e.target);
       syncSurname(e.target);
       $$('[data-members-form]', e.target).forEach(function (form) { $$('[data-member]', form).forEach(updateMemberSummary); updateMemberCount(form); var invalidMember = $('[data-member-fields] .err', form); if (invalidMember) openMemberEditor(invalidMember.closest('[data-member]')); });
-      var first = $("input:not([type=hidden]):not([type=checkbox]):not([disabled]), select:not([disabled])", e.target);
+      var first = $("input:not([type=hidden]):not([type=checkbox]):not([type=file]):not([disabled]), select:not([disabled])", e.target);
       if (first) first.focus();
     }
   });
@@ -280,12 +574,17 @@
     if (e.key !== "Escape") return;
     closeUserMenus();
 
+    var openLookup = $('[data-lookup].is-open');
+    if (openLookup) { closeLookup(openLookup); return; }
+
     // Close the top-most application modal first. Several screens (finance
     // quick-create and family-member editor) use nested, component-level
     // dialogs rather than the shared HTMX modal root.
     var financeModal = $(".fin-modal-backdrop.open");
     if (financeModal) {
       financeModal.classList.remove("open");
+      financeModal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
       return;
     }
     var memberEditor = $("[data-member-editor]:not([hidden])");
@@ -347,6 +646,7 @@
         root.classList.remove('is-open'); syncPicker(root);
       });
     }
+    if (!t.closest || !t.closest('[data-lookup]')) closeLookups();
     var utoggle = t.closest("[data-user-toggle]");
     if (utoggle) {
       var pop = $(".pop", utoggle.parentElement), open = pop.hidden;
@@ -497,7 +797,7 @@
       var submit = form.querySelector('button[type="submit"], input[type="submit"]');
       if (submit) { submit.classList.add('is-submitting'); submit.setAttribute('aria-busy', 'true'); }
     }
-  }, true);
+  });
   body.addEventListener('htmx:afterRequest', function (e) {
     var trigger = e.detail && e.detail.requestConfig && e.detail.requestConfig.elt;
     var form = trigger && (trigger.matches && trigger.matches('form') ? trigger : trigger.closest && trigger.closest('form'));
@@ -518,6 +818,8 @@
   setConnection();
   syncClergy(document);
   initPickers(document);
+  initLookups(document);
+  initUploads(document);
   syncFill(document);
   $$('[data-members-form]').forEach(function (form) { $$('[data-member]', form).forEach(updateMemberSummary); updateMemberCount(form); });
 

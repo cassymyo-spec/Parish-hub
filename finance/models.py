@@ -64,8 +64,8 @@ class FinanceTransaction(SyncModel):
     payer_payee = models.CharField(max_length=160, blank=True)
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=8, choices=STATUS, default="posted", db_index=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="finance_entries")
-    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="finance_updates")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_entries")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_updates")
 
     class Meta:
         ordering = ["-date", "-created_at"]

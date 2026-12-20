@@ -1,0 +1,9 @@
+{% load ui %}
+<nav class="fin-tabs" aria-label="Finance sections">
+  <a class="fin-tab{% if active == 'dashboard' %} is-active{% endif %}" href="{% url 'finance:dashboard' %}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>{% icon "wallet" 16 %}<span>Overview</span></a>
+  <a class="fin-tab{% if active == 'transactions' %} is-active{% endif %}" href="{% url 'finance:transactions' %}"{% if active == 'transactions' %} aria-current="page"{% endif %}>{% icon "history" 16 %}<span>Transactions</span></a>
+  <a class="fin-tab{% if active == 'cashbook' %} is-active{% endif %}" href="{% url 'finance:cashbook' %}"{% if active == 'cashbook' %} aria-current="page"{% endif %}>{% icon "book-open" 16 %}<span>Cashbook</span></a>
+  <a class="fin-tab{% if active == 'categories' %} is-active{% endif %}" href="{% url 'finance:categories' %}"{% if active == 'categories' %} aria-current="page"{% endif %}>{% icon "layers" 16 %}<span>Categories</span></a>
+  <a class="fin-tab{% if active == 'accounts' %} is-active{% endif %}" href="{% url 'finance:accounts' %}"{% if active == 'accounts' %} aria-current="page"{% endif %}>{% icon "landmark" 16 %}<span>Accounts</span></a>
+  <a class="fin-tab{% if active == 'reports' %} is-active{% endif %}" href="{% url 'finance:reports' %}"{% if active == 'reports' %} aria-current="page"{% endif %}>{% icon "file-text" 16 %}<span>Reports</span></a>
+</nav>

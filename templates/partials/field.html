@@ -1,7 +1,7 @@
 {% load ui %}{% if field.field.widget.input_type == "radio" or field.field.widget.allow_multiple_selected %}
 {% include "partials/picker.html" with add=field|add_field %}
 {% else %}
-<div class="field">
+<div class="field{% if field.field.widget.input_type == 'file' %} upload-field{% endif %}">
   <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
   {% for error in field.errors %}<p class="err">{{ error }}</p>{% endfor %}

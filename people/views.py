@@ -1,8 +1,11 @@
+from uuid import UUID
+
 from django.db.models import Count, Q
+from django.http import JsonResponse
 
 from accounts.views import parse_uuid
-from core.crud import Resource, scope_outstation
-from accounts.services import record
+from core.crud import Resource, location_q, scope_outstation
+from accounts.services import current_parish, record
 
 from .forms import CongregantForm, FamilyForm, SectionForm, member_formset
 from .models import Congregant, Family, Section
@@ -29,6 +32,70 @@ def congregant_qs(user, parish):
     qs = Congregant.objects.filter(parish=parish)
     qs = scope_outstation(qs, user)
     return qs.select_related("outstation", "section", "family", "baptism", "confirmation")
+
+
+def congregant_lookup(request):
+    """Small, scoped JSON list used by searchable person fields."""
+    user = request.user
+    if not user.is_authenticated:
+        return JsonResponse({"detail": "Authentication required."}, status=403)
+    if not (
+        user.can("sacraments.view")
+        or user.can("sacraments.create")
+        or user.can("sacraments.edit")
+        or user.can("congregants.view")
+    ):
+        return JsonResponse({"detail": "Not allowed."}, status=403)
+    parish = current_parish(user)
+    if parish is None:
+        return JsonResponse({"results": [], "more": False})
+
+    qs = Congregant.objects.filter(parish=parish).select_related("outstation")
+    location = location_q(user, "outstation")
+    if location is not None:
+        qs = qs.filter(location)
+
+    scope = request.GET.get("scope", "")
+    scope_q = Q()
+    if scope == "unbaptised":
+        scope_q = Q(baptism__isnull=True)
+    elif scope == "confirmable":
+        scope_q = Q(baptism__isnull=False, confirmation__isnull=True)
+    elif scope == "groom":
+        scope_q = Q(gender__in=["M", ""])
+    elif scope == "bride":
+        scope_q = Q(gender__in=["F", ""])
+
+    include_id = None
+    include = (request.GET.get("include") or "").strip()
+    if include:
+        try:
+            include_id = UUID(include)
+        except ValueError:
+            include_id = None
+    if include_id:
+        qs = qs.filter(scope_q | Q(pk=include_id))
+    elif scope_q:
+        qs = qs.filter(scope_q)
+
+    for part in (request.GET.get("q") or "").strip().split()[:5]:
+        qs = qs.filter(Q(first_name__icontains=part) | Q(last_name__icontains=part) | Q(phone__icontains=part))
+
+    rows = list(qs.order_by("last_name", "first_name")[:26])
+    more = len(rows) > 25
+    return JsonResponse({
+        "results": [
+            {
+                "id": str(c.pk),
+                "label": c.choice_label,
+                "name": c.full_name,
+                "meta": c.lookup_meta,
+                "initials": c.initials,
+            }
+            for c in rows[:25]
+        ],
+        "more": more,
+    })
 
 
 def congregant_filters(request, qs):

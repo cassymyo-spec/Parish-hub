@@ -7,6 +7,18 @@
   <section class="profile-section"><div class="profile-section-head"><div><h3>Record details</h3><p>Information saved in the parish register.</p></div></div><dl class="profile-kv">
     {% for label, value in fields %}{% if value %}<dt>{{ label }}</dt><dd>{% if value.year %}{{ value|date:"j F Y" }}{% else %}{{ value }}{% endif %}</dd>{% endif %}{% endfor %}
   </dl></section>
+  {% if certificate_file %}
+  <section class="profile-section">
+    <div class="profile-section-head"><div><h3>Certificate copy</h3><p>Uploaded photo or PDF of the signed certificate.</p></div></div>
+    <div class="certificate-scan">
+      {% if certificate_is_image %}
+      <a class="certificate-scan-thumb" href="{% url 'sacraments:certificate_file' cfg.key obj.pk %}" target="_blank" rel="noopener"><img src="{% url 'sacraments:certificate_file' cfg.key obj.pk %}" alt="Certificate copy" loading="lazy"></a>
+      {% else %}
+      <a class="btn btn-secondary" href="{% url 'sacraments:certificate_file' cfg.key obj.pk %}" target="_blank" rel="noopener">{% icon "file-text" 16 %} Open certificate PDF</a>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
   <div class="profile-actions">
     {% if user|can:"certificates.view" %}<a class="btn btn-primary" href="{% url 'sacraments:certificate' cfg.key obj.pk %}" target="_blank" rel="noopener">{% icon "printer" 16 %}Print certificate</a>{% endif %}
     {% if user|can:"sacraments.edit" %}<button class="btn btn-secondary" hx-get="{% crud_url cfg 'edit' obj.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>{% endif %}

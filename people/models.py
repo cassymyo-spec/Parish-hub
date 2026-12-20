@@ -81,6 +81,20 @@ class Congregant(SyncModel):
         return f"{self.first_name} {self.last_name}".strip()
 
     @property
+    def choice_label(self):
+        extra = f" (b. {self.date_of_birth.year})" if self.date_of_birth else ""
+        where = f", {self.outstation.name}" if self.outstation_id else ""
+        return f"{self.full_name}{extra}{where}"
+
+    @property
+    def lookup_meta(self):
+        parts = []
+        if self.date_of_birth:
+            parts.append(f"Born {self.date_of_birth.year}")
+        parts.append(self.outstation.name if self.outstation_id else "Main church")
+        return " · ".join(parts)
+
+    @property
     def initials(self):
         return f"{self.first_name[:1]}{self.last_name[:1]}".upper() or "?"
 

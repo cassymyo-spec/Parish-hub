@@ -4,7 +4,9 @@ from . import views
 app_name = "finance"
 urlpatterns = [
     path("finance/", views.dashboard, name="dashboard"),
+    path("finance/accounts/", views.accounts, name="accounts"),
     path("finance/accounts/new/", views.account_create, name="account_create"),
+    path("finance/accounts/<uuid:pk>/edit/", views.account_edit, name="account_edit"),
     path("finance/cashbook/", views.cashbook, name="cashbook"),
     path("finance/transactions/", views.transaction_list, name="transactions"),
     path("finance/transactions/new/", views.transaction_create, name="transaction_create"),

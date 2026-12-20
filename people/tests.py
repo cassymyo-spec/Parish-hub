@@ -199,8 +199,12 @@ class SacramentTests(Base):
         self.login(self.admin)
         self.baptise(self.edmore)
         html = self.client.get(reverse("sacraments:baptism_create"), **HX).content.decode()
-        self.assertIn("Nomsa Nyathi", html)
+        self.assertIn("data-lookup", html)
         self.assertNotIn("Edmore Chari", html)
+        resp = self.client.get(reverse("people:congregant_lookup"), {"scope": "unbaptised", "q": ""})
+        labels = [row["label"] for row in resp.json()["results"]]
+        self.assertTrue(any("Nomsa Nyathi" in label for label in labels))
+        self.assertFalse(any("Edmore Chari" in label for label in labels))
 
     def test_tabs_and_nav(self):
         self.login(self.admin)
