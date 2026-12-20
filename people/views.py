@@ -10,7 +10,9 @@ from .models import Congregant, Family, Section
 
 def station_section_filters(request, qs):
     station = request.GET.get("station")
-    if station:
+    if station == "main":
+        qs = qs.filter(outstation__isnull=True)
+    elif station:
         qs = qs.filter(outstation_id=station)
     section = request.GET.get("section")
     if section:
@@ -166,8 +168,7 @@ def section_qs(user, parish):
 
 
 def section_filters(request, qs):
-    station = request.GET.get("station")
-    return qs.filter(outstation_id=station) if station else qs
+    return station_section_filters(request, qs)
 
 
 def section_detail(request, obj):

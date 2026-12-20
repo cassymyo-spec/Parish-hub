@@ -4,7 +4,7 @@
 {% block content %}
 <div id="parish-body" class="stack" hx-get="{% url 'core:parish' %}" hx-trigger="refreshParish from:body" hx-select="#parish-body" hx-target="#parish-body" hx-swap="outerHTML">
   <div class="page-head" style="margin-bottom:0">
-    <div><h1>Parish</h1><p>Parish details and the outstations it serves.</p></div>
+    <div><h1>Parish</h1><p>Parish details, the main church and the outstations it serves.</p></div>
     {% if user|can:"parish.edit" %}
     <button class="btn btn-secondary" hx-get="{% url 'core:parish_edit' %}" hx-target="#modal-root">{% icon "pencil" 16 %}{% if parish %}Edit parish{% else %}Create parish{% endif %}</button>
     {% endif %}
@@ -23,12 +23,18 @@
 
   <div class="card">
     <div class="pad" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <b>Outstations</b>
+      <div><b>Locations</b><p class="hint" style="margin:2px 0 0">The main church is the parish headquarters. Outstations are communities the parish priest travels to from it.</p></div>
       {% if user|can:"parish.create" %}<button class="btn btn-primary btn-sm" hx-get="{% url 'core:outstation_create' %}" hx-target="#modal-root">{% icon "plus" 14 %}Add outstation</button>{% endif %}
+    </div>
+    <div class="row static" style="grid-template-columns:minmax(160px,2fr) minmax(100px,1fr) 90px auto">
+      <div class="person"><span class="avatar">{% icon "church" 16 %}</span><div><b>{{ parish.name }}</b><small>Parish church</small></div></div>
+      <div class="muted">Headquarters</div>
+      <div><span class="badge badge-blue">Main church</span></div>
+      <div style="display:flex;gap:4px"></div>
     </div>
     {% for s in stations %}
     <div class="row static" style="grid-template-columns:minmax(160px,2fr) minmax(100px,1fr) 90px auto">
-      <div class="person"><span class="avatar">{% icon "map-pin" 16 %}</span><div><b>{{ s.name }}</b>{% if s.code %}<small>{{ s.code }}</small>{% endif %}</div></div>
+      <div class="person"><span class="avatar">{% icon "map-pin" 16 %}</span><div><b>{{ s.name }}</b><small>Outstation{% if s.code %} · {{ s.code }}{% endif %}</small></div></div>
       <div class="muted">{{ s.user_count }} user{{ s.user_count|pluralize }}</div>
       <div>{% if s.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge">Inactive</span>{% endif %}</div>
       <div style="display:flex;gap:4px">
@@ -37,7 +43,7 @@
       </div>
     </div>
     {% empty %}
-    <div class="empty"><b>No outstations yet</b>Add the outstations this parish serves.</div>
+    <div class="empty"><b>No outstations yet</b>Add the outstations the parish priest serves from {{ parish.name }}.</div>
     {% endfor %}
   </div>
   {% else %}

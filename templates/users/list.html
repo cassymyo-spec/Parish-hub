@@ -24,8 +24,9 @@
     <option value="">All roles</option>
     {% for r in roles %}<option value="{{ r.pk }}" {% if filters.role == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
   </select>
-  <select class="select" name="station" aria-label="Outstation">
-    <option value="">All outstations</option>
+  <select class="select" name="station" aria-label="Location">
+    <option value="">All locations</option>
+    <option value="main" {% if filters.station == "main" %}selected{% endif %}>Main church</option>
     {% for s in stations %}<option value="{{ s.pk }}" {% if filters.station == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
   </select>
   <select class="select" name="status" aria-label="Status">

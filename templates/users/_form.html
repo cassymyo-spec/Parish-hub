@@ -56,12 +56,13 @@
     </div>
 
     <div class="field">
+      <label class="switch-row" style="margin-bottom:12px"><span><b>Main church</b><small>The parish church, where the parish priest is based</small></span>{{ form.main_church_access }}</label>
       {% if form.outstations.field.queryset %}
       {% include "partials/picker.html" with field=form.outstations %}
-      <p class="hint" style="margin-top:8px">Leave empty to give access to every outstation.</p>
       {% else %}
       <p class="hint">No outstations yet. Add them on the Parish page.</p>
       {% endif %}
+      <p class="hint" style="margin-top:8px">Leave everything unticked to give access to every location.</p>
       {% for error in form.outstations.errors %}<p class="err">{{ error }}</p>{% endfor %}
     </div>
 

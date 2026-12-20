@@ -2,7 +2,7 @@
 <div class="card">
   {% if page.object_list %}
   <div class="row head n5">
-    <div>Section</div><div>Outstation</div><div>Leader</div><div>Size</div><div></div>
+    <div>Section</div><div>Location</div><div>Leader</div><div>Size</div><div></div>
   </div>
   {% for s in page %}
   <div class="row n5" tabindex="0" hx-get="{% crud_url cfg 'detail' s.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
@@ -17,6 +17,6 @@
   {% endfor %}
   {% include "partials/pager.html" with pager_url=list_url pager_target="#crud-list" pager_form="#crud-filters" %}
   {% else %}
-  <div class="empty"><b>No sections yet</b>Sections group families into small communities within an outstation.</div>
+  <div class="empty"><b>No sections yet</b>Sections group families into small communities within a church or outstation.</div>
   {% endif %}
 </div>

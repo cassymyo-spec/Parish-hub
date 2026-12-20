@@ -2,7 +2,7 @@
 <div class="card">
   {% if page.object_list %}
   <div class="row head n5">
-    <div>Family</div><div>Outstation</div><div>Section</div><div>Members</div><div></div>
+    <div>Family</div><div>Location</div><div>Section</div><div>Members</div><div></div>
   </div>
   {% for f in page %}
   <div class="row n5" tabindex="0" hx-get="{% crud_url cfg 'detail' f.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">

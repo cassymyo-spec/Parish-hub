@@ -8,7 +8,7 @@
 <div class="card">
   {% if page.object_list %}
   <div class="row head">
-    <div>Person</div><div>Type</div><div>Role</div><div>Outstations</div><div>Status</div><div></div>
+    <div>Person</div><div>Type</div><div>Role</div><div>Locations</div><div>Status</div><div></div>
   </div>
   {% for u in page %}
   <div class="row" tabindex="0" hx-get="{% url 'accounts:user_detail' u.pk %}" hx-target="#modal-root" hx-trigger="click, keyup[key=='Enter']">
@@ -21,7 +21,7 @@
       <span class="cell-sub trunc">{{ u.standing }}</span>
     </div>
     <div class="hide-sm trunc">{{ u.role.name|default:"No role" }}</div>
-    <div class="hide-sm trunc muted">{% for s in u.outstations.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}All outstations{% endfor %}</div>
+    <div class="hide-sm trunc muted">{{ u.location_names|join:', '|default:'All locations' }}</div>
     <div>{% if u.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-red">Inactive</span>{% endif %}</div>
     <div class="hide-sm">
       {% if user|can:"users.edit" %}

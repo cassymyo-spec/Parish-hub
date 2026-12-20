@@ -21,7 +21,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Person", {"fields": ("first_name", "last_name", "phone", "is_clergy", "clergy_title", "position")}),
-        ("Access", {"fields": ("parish", "outstations", "role", "is_active", "is_staff", "is_superuser", "must_change_password")}),
+        ("Access", {"fields": ("parish", "main_church_access", "outstations", "role", "is_active", "is_staff", "is_superuser", "must_change_password")}),
     )
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name", "password1", "password2")}),

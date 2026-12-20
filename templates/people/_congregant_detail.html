@@ -30,7 +30,7 @@
       <div class="profile-info-item"><div class="profile-info-label">{% icon "file-text" 14 %}<span>National ID</span></div><div class="profile-info-value">{{ obj.national_id|default:"Not provided" }}</div></div>
       <div class="profile-info-item"><div class="profile-info-label">{% icon "layers" 14 %}<span>Occupation</span></div><div class="profile-info-value">{{ obj.occupation|default:"Not provided" }}</div></div>
       <div class="profile-info-item"><div class="profile-info-label">{% icon "map-pin" 14 %}<span>Address</span></div><div class="profile-info-value">{{ obj.address|default:"Not provided" }}</div></div>
-      <div class="profile-info-item"><div class="profile-info-label">{% icon "church" 14 %}<span>Outstation</span></div><div class="profile-info-value">{{ obj.outstation.name|default:"Main church" }}</div></div>
+      <div class="profile-info-item"><div class="profile-info-label">{% icon "church" 14 %}<span>Location</span></div><div class="profile-info-value">{{ obj.outstation.name|default:"Main church" }}</div></div>
       <div class="profile-info-item"><div class="profile-info-label">{% icon "users" 14 %}<span>Section</span></div><div class="profile-info-value">{{ obj.section.name|default:"None" }}</div></div>
       <div class="profile-info-item"><div class="profile-info-label">{% icon "home" 14 %}<span>Family</span></div><div class="profile-info-value">{% if obj.family %}{{ obj.family }}{% else %}None{% endif %}</div></div>
     </div>

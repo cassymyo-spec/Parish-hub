@@ -116,6 +116,7 @@ class UserForm(StyledMixin, forms.ModelForm):
             "clergy_title",
             "position",
             "role",
+            "main_church_access",
             "outstations",
             "is_active",
         ]

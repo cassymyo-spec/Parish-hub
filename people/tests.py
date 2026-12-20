@@ -334,3 +334,47 @@ class AccountMenuTests(Base):
         html = self.client.get(reverse("core:dashboard")).content.decode()
         self.assertNotIn('class="side-foot"', html)
         self.assertNotIn(">Online<", html)
+
+
+class MainChurchTests(Base):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.grace = cls.person("Grace", "Moyo", None, gender="F")
+
+    def names(self, user, **params):
+        self.login(user)
+        html = self.client.get(reverse("people:congregant_list"), params, **HX).content.decode()
+        return [n for n in ("Edmore", "Nomsa", "Grace") if n in html]
+
+    def test_filter_main_church(self):
+        self.assertEqual(self.names(self.admin, station="main"), ["Grace"])
+
+    def test_outstation_leader_does_not_see_main_church_by_default(self):
+        self.assertEqual(self.names(self.leader), ["Edmore"])
+
+    def test_leader_with_main_church_access_sees_both(self):
+        self.leader.main_church_access = True
+        self.leader.save()
+        self.assertEqual(self.names(self.leader), ["Edmore", "Grace"])
+
+    def test_main_church_only_user(self):
+        self.leader.outstations.clear()
+        self.leader.main_church_access = True
+        self.leader.save()
+        self.assertEqual(self.names(self.leader), ["Grace"])
+
+    def test_location_choices_follow_access(self):
+        self.login(self.leader)
+        html = self.client.get(reverse("people:congregant_create"), **HX).content.decode()
+        self.assertNotIn("Main church", html)
+        self.leader.main_church_access = True
+        self.leader.save()
+        html = self.client.get(reverse("people:congregant_create"), **HX).content.decode()
+        self.assertIn("Main church", html)
+
+    def test_parish_page_lists_main_church(self):
+        self.login(self.admin)
+        html = self.client.get(reverse("core:parish")).content.decode()
+        self.assertIn("Main church", html)
+        self.assertIn("Parish church", html)

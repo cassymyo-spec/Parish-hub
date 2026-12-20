@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 
 from accounts.permissions import require
 from accounts.services import current_parish, record
-from core.crud import Resource, restricted_outstations
+from core.crud import Resource, location_q
 
 from .forms import BaptismForm, ConfirmationForm, MarriageForm
 from .models import Baptism, Confirmation, Marriage
@@ -13,18 +13,16 @@ from .models import Baptism, Confirmation, Marriage
 def person_scoped(model):
     def qs(user, parish):
         base = model.objects.filter(parish=parish).select_related("congregant")
-        ids = restricted_outstations(user)
-        return base.filter(congregant__outstation__in=ids) if ids else base
+        q = location_q(user, "congregant__outstation")
+        return base.filter(q) if q is not None else base
 
     return qs
 
 
 def marriage_qs(user, parish):
     base = Marriage.objects.filter(parish=parish).select_related("groom", "bride")
-    ids = restricted_outstations(user)
-    if ids:
-        base = base.filter(Q(groom__outstation__in=ids) | Q(bride__outstation__in=ids))
-    return base
+    groom, bride = location_q(user, "groom__outstation"), location_q(user, "bride__outstation")
+    return base.filter(groom | bride) if groom is not None else base
 
 
 def year_filter(request, qs):

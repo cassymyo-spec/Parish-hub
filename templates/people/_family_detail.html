@@ -5,7 +5,7 @@
 <div class="modal-body">
   <div class="profile-hero"><span class="profile-icon">{% icon "house" 18 %}</span><div class="profile-hero-main"><p class="profile-kicker">Household profile</p><h3>{{ obj }}</h3><p>Family registration and members.</p></div></div>
   <section class="profile-section"><div class="profile-section-head"><div><h3>Family information</h3><p>Parish location and household contact details.</p></div></div><dl class="profile-kv">
-    <dt>Outstation</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
+    <dt>Location</dt><dd>{{ obj.outstation.name|default:"Main church" }}</dd>
     <dt>Section</dt><dd>{{ obj.section.name|default:"None" }}</dd>
     <dt>Address</dt><dd>{{ obj.address|default:"Not provided" }}</dd>
     <dt>Phone</dt><dd>{{ obj.phone|default:"Not provided" }}</dd>

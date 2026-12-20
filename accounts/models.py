@@ -73,6 +73,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     parish = models.ForeignKey(Parish, null=True, blank=True, on_delete=models.PROTECT, related_name="users")
     outstations = models.ManyToManyField(Outstation, blank=True, related_name="users")
+    main_church_access = models.BooleanField(default=False)
     role = models.ForeignKey(Role, null=True, blank=True, on_delete=models.PROTECT, related_name="users")
 
     is_active = models.BooleanField(default=True)
@@ -148,6 +149,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         if target.role_id is None:
             return True
         return self.can_assign(target.role)
+
+    @property
+    def location_names(self):
+        names = ["Main church"] if self.main_church_access else []
+        return names + [s.name for s in self.outstations.all()]
 
     @property
     def outstation_ids(self):

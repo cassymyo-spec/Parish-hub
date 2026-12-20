@@ -163,8 +163,11 @@ def filtered_users(request):
     if role:
         qs = qs.filter(role_id=role)
     station = parse_uuid(request.GET.get("station"))
-    if station:
-        qs = qs.filter(Q(outstations__id=station) | Q(outstations__isnull=True)).distinct()
+    unrestricted = Q(outstations__isnull=True, main_church_access=False)
+    if request.GET.get("station") == "main":
+        qs = qs.filter(Q(main_church_access=True) | unrestricted).distinct()
+    elif station:
+        qs = qs.filter(Q(outstations__id=station) | unrestricted).distinct()
     status = request.GET.get("status", "")
     if status == "active":
         qs = qs.filter(is_active=True)

@@ -5,6 +5,7 @@ create/edit modals and a delete confirmation, all behind the same permission
 codes, parish scoping and activity log used by Users.
 """
 from django import forms
+from django.db.models import Q
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import ProtectedError, Q
@@ -22,15 +23,29 @@ PAGE_SIZE = 15
 
 
 def restricted_outstations(user):
-    """Outstation ids a user is limited to; empty means every outstation."""
+    """Outstation ids a user is limited to; empty means no outstation limit."""
     if user.is_superuser or user.is_parish_admin:
         return []
     return user.outstation_ids
 
 
+def location_q(user, field="outstation"):
+    """Filter for the locations a user may see, or None when they may see all of them."""
+    if user.is_superuser or user.is_parish_admin:
+        return None
+    ids = user.outstation_ids
+    main = user.main_church_access
+    if not ids and not main:
+        return None
+    q = Q(**{f"{field}__in": ids})
+    if main:
+        q |= Q(**{f"{field}__isnull": True})
+    return q
+
+
 def scope_outstation(qs, user, field="outstation"):
-    ids = restricted_outstations(user)
-    return qs.filter(**{f"{field}__in": ids}) if ids else qs
+    q = location_q(user, field)
+    return qs.filter(q) if q is not None else qs
 
 
 class DateInput(forms.DateInput):
@@ -50,18 +65,21 @@ class ScopedForm(StyledMixin, forms.ModelForm):
         """Show a choice field as tappable chips instead of a dropdown."""
         field = self.fields[name]
         field.widget = forms.RadioSelect()
-        if empty is not None and hasattr(field, "empty_label"):
+        if empty is not None and getattr(field, "empty_label", None) is not None:
             field.empty_label = empty
         field.widget.choices = field.choices
 
     def limit_outstations(self, name="outstation"):
         qs = Outstation.objects.filter(parish=self.parish, is_active=True)
-        ids = restricted_outstations(self.user) if self.user else []
-        if ids:
-            qs = qs.filter(pk__in=ids)
         field = self.fields[name]
-        field.queryset = qs
+        field.label = "Location"
         field.empty_label = "Main church"
+        if self.user and location_q(self.user) is not None:
+            qs = qs.filter(pk__in=self.user.outstation_ids)
+            if not self.user.main_church_access:
+                field.empty_label = None
+                field.required = True
+        field.queryset = qs
 
 
 class Resource:
