@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="hint"><a href="{% url 'records:list' %}">Documents</a></p><h1>{{ title }}</h1><p>Create a document register entry, then upload its first file version.</p></div></div>
+<section class="card pad"><form method="post" class="form-grid">{% csrf_token %}{{ form.as_p }}<div class="actions-row"><button class="btn btn-primary" type="submit">Create document record</button><a class="btn btn-ghost" href="{% url 'records:list' %}">Cancel</a></div></form></section>
+{% endblock %}

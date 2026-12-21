@@ -13,6 +13,7 @@ NAV = [
     ("accounts:log_list", "Activity", "history", "logs.view"),
     ("governance:list", "Leadership", "users-round", "governance.view"),
     ("meetings:list", "Meetings", "calendar-days", "meetings.view", "meetings"),
+    ("records:list", "Documents", "folder-open", "records.view", "records"),
     ("core:settings", "Settings", "settings", "settings.view"),
 ]
 

@@ -60,3 +60,8 @@ The migration and test code has been syntax-checked in this build environment. F
 ## Meetings, Minutes and Resolutions
 
 The `meetings` app adds meeting scheduling and follow-up workflows at Diocese, Deanery, Parish and Outstation scope. It includes agenda items, attendance, versioned minutes, resolutions and action items. The app uses `meetings.view/create/edit/delete` permission codes, central policy checks and hierarchical PostgreSQL RLS. See `documentation/MEETINGS-MINUTES-RESOLUTIONS.md` for the model and deployment guide.
+
+
+## Document and Records Management
+
+The `records` app adds official document registration, category and status management, versioned file uploads, authenticated downloads, archival, centralized `records.*` permissions and PostgreSQL RLS. Full details and deployment notes are in `documentation/DOCUMENT-AND-RECORDS-MANAGEMENT.md`. Production media storage must remain private; direct public serving of `MEDIA_ROOT/private_records/` must be blocked.

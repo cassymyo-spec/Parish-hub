@@ -100,3 +100,7 @@ Parish Hub includes a Leadership and Governance module for committees at Diocese
 ### Meetings and resolutions
 
 Parish Hub includes a Meetings module for scheduling meetings at Diocese, Deanery, Parish and Outstation level. It supports agenda planning, attendance, minutes, resolutions and assigned follow-up actions. See `documentation/MEETINGS-MINUTES-RESOLUTIONS.md` for details and deployment instructions.
+
+## Document and Records Management
+
+The `records` application maintains official document registers across Diocese, Deanery, Parish and Outstation scopes. It supports categorized records, publication and archival status, immutable file versions, authenticated downloads and hierarchical permissions. See `documentation/DOCUMENT-AND-RECORDS-MANAGEMENT.md`.
