@@ -2,10 +2,33 @@
 {% load ui %}
 {% block title %}Meetings · Parish Hub{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Meetings</h1><p>Plan meetings, record attendance, preserve minutes and follow up resolutions.</p></div>{% if can_create %}<a class="btn btn-primary" href="{% url 'meetings:create' %}">{% icon "plus" 16 %}Schedule meeting</a>{% endif %}</div>
+<div class="page-head">
+  <div>
+    <h1>Meetings</h1>
+    <p>Plan meetings, record attendance, preserve minutes and follow up resolutions.</p>
+  </div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'meetings:create' %}">{% icon "plus" 16 %}Schedule meeting</a>{% endif %}
+</div>
 <div class="stack">
 {% for meeting in meetings %}
-<section class="card pad"><div class="row" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h2 style="margin:0"><a href="{% url 'meetings:detail' meeting.pk %}">{{ meeting.title }}</a></h2><p class="hint">{{ meeting.get_scope_type_display }} · {{ meeting.scope_label }}{% if meeting.meeting_type %} · {{ meeting.meeting_type }}{% endif %}</p></div><span class="badge">{{ meeting.get_status_display }}</span></div><p class="hint">{{ meeting.starts_at|date:"D, j M Y · H:i" }}{% if meeting.ends_at %} – {{ meeting.ends_at|date:"H:i" }}{% endif %}{% if meeting.venue %} · {{ meeting.venue }}{% endif %}</p><div class="actions-row"><a class="btn btn-secondary" href="{% url 'meetings:detail' meeting.pk %}">Open meeting</a></div></section>
-{% empty %}<div class="card pad empty-state"><h3>No meetings scheduled</h3><p>Schedule the first meeting to start recording agendas, attendance and decisions.</p></div>{% endfor %}
+<section class="card pad">
+  <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+    <div>
+      <h2 style="margin:0"><a href="{% url 'meetings:detail' meeting.pk %}">{{ meeting.title }}</a></h2>
+      <p class="hint">{{ meeting.get_scope_type_display }} · {{ meeting.scope_label }}{% if meeting.meeting_type %} · {{ meeting.meeting_type }}{% endif %}</p>
+    </div>
+    <span class="badge">{{ meeting.get_status_display }}</span>
+  </div>
+  <p class="hint">{% icon "calendar-days" 14 %} {{ meeting.starts_at|date:"D, j M Y · H:i" }}{% if meeting.ends_at %} – {{ meeting.ends_at|date:"H:i" }}{% endif %}{% if meeting.venue %} · {{ meeting.venue }}{% endif %}</p>
+  <div class="actions-row">
+    <a class="btn btn-secondary" href="{% url 'meetings:detail' meeting.pk %}">{% icon "arrow-right" 16 %}Open meeting</a>
+  </div>
+</section>
+{% empty %}
+<div class="card pad empty-state">
+  <h3>No meetings scheduled</h3>
+  <p>Schedule the first meeting to start recording agendas, attendance and decisions.</p>
+</div>
+{% endfor %}
 </div>
 {% endblock %}

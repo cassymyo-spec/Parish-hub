@@ -1,14 +1,9 @@
 from django import forms
+from accounts.forms import StyledMixin
 from core.models import Diocese, Deanery, Parish, Outstation
 from people.models import Congregant
 from .models import Meeting, MeetingAgendaItem, MeetingAttendance, MeetingMinutes, Resolution, ActionItem
 
-class StyledMixin:
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            css = field.widget.attrs.get("class", "")
-            field.widget.attrs["class"] = (css + " form-control").strip()
 
 class MeetingForm(StyledMixin, forms.ModelForm):
     class Meta:

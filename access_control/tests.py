@@ -165,10 +165,12 @@ class CrossTenantIntegrityTests(TestCase):
 
     def test_organization_membership_rejects_write_permissions(self):
         from django.core.exceptions import ValidationError
+        diocese = Diocese.objects.create(name="Invalid Oversight Diocese")
+        deanery = Deanery.objects.create(diocese=diocese, name="Invalid Oversight Deanery")
         user = User.objects.create_user("invalid-oversight@example.org", "StrongPass123!", first_name="Invalid", last_name="Oversight")
         with self.assertRaises(ValidationError):
             OrganizationMembership.objects.create(
-                user=user, scope_type=OrganizationMembership.DEANERY, deanery=self.deanery_a1,
+                user=user, scope_type=OrganizationMembership.DEANERY, deanery=deanery,
                 permissions=["finance.view", "finance.edit"],
             )
 
@@ -200,16 +202,17 @@ class CrossTenantIntegrityTests(TestCase):
         b = Parish.objects.create(name="M2M Parish B")
         person = Congregant.objects.create(parish=b, first_name="Foreign", last_name="Advisor")
         guild = Guild.objects.create(parish=a, name="Local Guild")
-        with self.assertRaises(ValidationError):
+        from django.db import transaction
+        with self.assertRaises(ValidationError), transaction.atomic():
             guild.advisors.add(person)
         user = User.objects.create_user("m2m-user@example.org", "StrongPass123!", first_name="M2M", last_name="User", parish=a)
         station = a.outstations.create(name="Local Station")
         foreign_station = b.outstations.create(name="Foreign Station")
         user.outstations.add(station)
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError), transaction.atomic():
             user.outstations.add(foreign_station)
         membership = ParishMembership.objects.get(user=user, parish=a)
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError), transaction.atomic():
             membership.outstations.add(foreign_station)
 
     def test_diocese_overview_hides_metrics_without_each_permission(self):

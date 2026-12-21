@@ -1,14 +1,10 @@
 from django import forms
+from accounts.forms import StyledMixin
 from core.models import Diocese, Deanery, Parish, Outstation
 from meetings.models import Meeting
 from records.models import Document
 from .models import Announcement
 
-class StyledMixin:
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.widget.attrs["class"] = (field.widget.attrs.get("class", "") + " form-control").strip()
 
 class AnnouncementForm(StyledMixin, forms.ModelForm):
     class Meta:

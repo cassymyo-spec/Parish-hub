@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -121,11 +122,19 @@ def appointment_create(request, pk):
     if request.method == "POST" and form.is_valid():
         appointment = form.save(commit=False)
         appointment.committee = committee
-        appointment.save()
-        log_parish = committee.parish or (committee.outstation.parish if committee.outstation_id else None)
-        record(request.user, "created", "Leadership appointment", f"{appointment.congregant} — {appointment.get_position_display()}", parish=log_parish)
-        messages.success(request, "Leadership appointment added.")
-        return redirect("governance:list")
+        try:
+            appointment.save()
+        except ValidationError as exc:
+            if hasattr(exc, "message_dict"):
+                for field, messages_ in exc.message_dict.items():
+                    form.add_error(field if field in form.fields else None, messages_)
+            else:
+                form.add_error(None, exc.messages)
+        else:
+            log_parish = committee.parish or (committee.outstation.parish if committee.outstation_id else None)
+            record(request.user, "created", "Leadership appointment", f"{appointment.congregant} — {appointment.get_position_display()}", parish=log_parish)
+            messages.success(request, "Leadership appointment added.")
+            return redirect("governance:list")
     return render(request, "governance/appointment_form.html", {"form": form, "committee": committee})
 
 

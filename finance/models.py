@@ -126,13 +126,12 @@ class FinanceTransaction(SyncModel):
             errors["category"] = "Category type must match the transaction type."
         if self.account_id and self.date and self.date < self.account.opening_date:
             errors["date"] = "Transaction date cannot be earlier than this account's opening date."
+        if self.congregant_id and self.parish_id and self.congregant.parish_id != self.parish_id:
+            errors["congregant"] = "Select a congregant belonging to this parish."
         if self.category_id and not self.category.system_key:
             self.congregant = None
-        elif self.category_id:
-            if not self.congregant_id:
-                errors["congregant"] = f"Select the congregant this {self.category.short_name} payment is from."
-            elif self.parish_id and self.congregant.parish_id != self.parish_id:
-                errors["congregant"] = "Select a congregant belonging to this parish."
+        elif self.category_id and not self.congregant_id:
+            errors["congregant"] = f"Select the congregant this {self.category.short_name} payment is from."
         if errors:
             raise ValidationError(errors)
 

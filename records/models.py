@@ -63,7 +63,7 @@ class Document(models.Model):
                 | models.Q(scope_type="outstation", diocese__isnull=True, deanery__isnull=True, parish__isnull=True, outstation__isnull=False)
             ), name="document_exactly_one_scope"),
         ]
-        indexes = [models.Index(fields=["scope_type", "status"]), models.Index(fields=["category", "updated_at"])]
+        indexes = [models.Index(fields=["scope_type", "status"], name="records_doc_scope_status_idx"), models.Index(fields=["category", "updated_at"], name="records_doc_cat_updated_idx")]
 
     def clean(self):
         links = {"diocese": self.diocese_id, "deanery": self.deanery_id, "parish": self.parish_id, "outstation": self.outstation_id}

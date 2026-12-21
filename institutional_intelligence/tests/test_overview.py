@@ -64,8 +64,10 @@ class InstitutionalOverviewTests(TestCase):
         comparisons = response.context["comparisons"]
         self.assertEqual(comparisons["level"], "parish")
         self.assertEqual(comparisons["total_entities"], 2)
-        self.assertEqual(comparisons["rows"][0]["name"], "Second Parish")
-        self.assertEqual(comparisons["rows"][0]["registered"], 1)
+        self.assertEqual(
+            [(row["name"], row["registered"]) for row in comparisons["rows"]],
+            [("Test Parish", 2), ("Second Parish", 1)],
+        )
 
     def test_accessible_multiple_dioceses_are_compared_at_diocese_level(self):
         second_diocese = Diocese.objects.create(name="Second Diocese")

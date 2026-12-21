@@ -4,7 +4,6 @@ from django.urls import reverse
 
 NAV = [
     ("core:dashboard", "Dashboard", "layout-dashboard", None),
-    ("institutional_intelligence:dashboard", "Institutional Intelligence", "chart-no-axes-combined", "reports.view", "institutional_intelligence"),
     ("people:congregant_list", "Congregants", "users-round", "congregants.view", "people"),
     ("sacraments:baptism_list", "Sacraments", "book-open", "sacraments.view", "sacraments"),
     ("finance:dashboard", "Finance", "wallet", "finance.view", "finance"),

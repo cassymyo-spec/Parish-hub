@@ -1,1 +1,20 @@
-{% extends "base.html" %}{% load ui %}{% block title %}{{ title }} · Parish Hub{% endblock %}{% block content %}<div class="page-head"><div><span class="eyebrow">COMMUNICATIONS</span><h1>{{ title }}</h1><p class="muted">Choose the organisational audience carefully. Published notices create in-app notifications for active user accounts in that audience.</p></div></div><form method="post" class="card form-card">{% csrf_token %}{% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'body' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}</div><div class="form-actions"><a class="btn btn-secondary" href="{% url 'communications:list' %}">Cancel</a><button class="btn btn-primary" type="submit">Save announcement</button></div></form>{% endblock %}
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ title }} · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">COMMUNICATIONS</span>
+    <h1>{{ title }}</h1>
+    <p class="muted">Choose the organisational audience carefully. Published notices create in-app notifications for active user accounts in that audience.</p>
+  </div>
+</div>
+<form method="post" class="card form-card">
+  {% csrf_token %}
+  <div class="form-grid">{% include "partials/form_fields.html" %}</div>
+  <div class="form-actions">
+    <a class="btn btn-secondary" href="{% url 'communications:list' %}">{% icon "x" 16 %}Cancel</a>
+    <button class="btn btn-primary" type="submit">{% icon "save" 16 %}Save announcement</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,12 +1,8 @@
 from django import forms
+from accounts.forms import StyledMixin
 from core.models import Diocese, Deanery, Parish, Outstation
 from .models import Document, DocumentVersion
 
-class StyledMixin:
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.widget.attrs["class"] = (field.widget.attrs.get("class", "") + " form-control").strip()
 
 class DocumentForm(StyledMixin, forms.ModelForm):
     class Meta:

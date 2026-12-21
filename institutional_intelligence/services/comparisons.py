@@ -22,12 +22,15 @@ def _rows(queryset, relation, name_field, start, end, scope_filter=None):
         ),
         male=Count(registered, filter=scope_q & Q(**{gender: "M"}), distinct=True),
         female=Count(registered, filter=scope_q & Q(**{gender: "F"}), distinct=True),
-    ).values("pk", "registered", "active", "new_in_period", "male", "female", name=F(name_field))
+    ).annotate(peer_name=F(name_field)).values(
+        "pk", "registered", "active", "new_in_period", "male", "female", "peer_name"
+    )
 
     result = []
-    for item in rows.order_by("-registered", "name")[:100]:
+    for item in rows.order_by("-registered", "peer_name")[:100]:
         total = item["registered"] or 0
         recorded_gender = item["male"] + item["female"]
+        item["name"] = item.pop("peer_name")
         item["gender_coverage_percent"] = round(recorded_gender * 100 / total) if total else 0
         item["active_percent"] = round(item["active"] * 100 / total) if total else 0
         result.append(item)

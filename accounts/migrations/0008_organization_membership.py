@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="organizationmembership",
             constraint=models.CheckConstraint(
-                condition=models.Q(models.Q(("scope_type", "diocese"), ("diocese__isnull", False), ("deanery__isnull", True)), models.Q(("scope_type", "deanery"), ("diocese__isnull", True), ("deanery__isnull", False)), _connector="OR"),
+                condition=models.Q(models.Q(("deanery__isnull", True), ("diocese__isnull", False), ("scope_type", "diocese")), models.Q(("deanery__isnull", False), ("diocese__isnull", True), ("scope_type", "deanery")), _connector="OR"),
                 name="org_membership_exactly_one_scope",
             ),
         ),

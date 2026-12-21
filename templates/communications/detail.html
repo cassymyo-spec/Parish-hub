@@ -1,1 +1,51 @@
-{% extends "base.html" %}{% load ui %}{% block title %}{{ announcement.title }} · Parish Hub{% endblock %}{% block content %}<div class="page-head"><div><span class="eyebrow">{{ announcement.get_category_display }}</span><h1>{{ announcement.title }}</h1><p class="muted">{{ announcement.scope_object }} · {{ announcement.created_at|date:"d M Y H:i" }}</p></div><a class="btn btn-secondary" href="{% url 'communications:list' %}">Back</a></div><div class="grid-2"><section class="card"><div class="card-body"><div class="meta-row"><span class="status-pill">{{ announcement.get_status_display }}</span>{% if announcement.send_email %}<span class="muted">Email delivery enabled</span>{% endif %}</div><div class="prose">{{ announcement.body|linebreaks }}</div>{% if announcement.meeting %}<p><strong>Meeting:</strong> <a href="{% url 'meetings:detail' announcement.meeting.pk %}">{{ announcement.meeting.title }}</a></p>{% endif %}{% if announcement.document %}<p><strong>Related document:</strong> <a href="{% url 'records:detail' announcement.document.pk %}">{{ announcement.document.title }}</a></p>{% endif %}</div></section><aside class="card"><div class="card-body"><h3>Distribution</h3><p><strong>{{ recipient_count }}</strong> notification recipients</p>{% if announcement.publish_at %}<p>Scheduled: {{ announcement.publish_at|date:"d M Y H:i" }}</p>{% endif %}{% if announcement.published_at %}<p>Published: {{ announcement.published_at|date:"d M Y H:i" }}</p>{% endif %}{% if can_manage %}<div class="stack-actions">{% if announcement.status == 'draft' or announcement.status == 'scheduled' %}<a class="btn btn-secondary" href="{% url 'communications:edit' announcement.pk %}">Edit</a><form method="post" action="{% url 'communications:publish' announcement.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">Publish now</button></form>{% endif %}{% if announcement.status != 'archived' %}<form method="post" action="{% url 'communications:archive' announcement.pk %}">{% csrf_token %}<button class="btn btn-ghost" type="submit">Archive</button></form>{% endif %}</div>{% endif %}</div></aside></div>{% endblock %}
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ announcement.title }} · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ announcement.get_category_display }}</span>
+    <h1>{{ announcement.title }}</h1>
+    <p class="muted">{{ announcement.scope_object }} · {{ announcement.created_at|date:"d M Y H:i" }}</p>
+  </div>
+  <a class="btn btn-secondary" href="{% url 'communications:list' %}">{% icon "chevron-left" 16 %}Back</a>
+</div>
+<div class="grid-2">
+  <section class="card">
+    <div class="card-body">
+      <div class="meta-row">
+        <span class="status-pill">{{ announcement.get_status_display }}</span>
+        {% if announcement.send_email %}<span class="muted">{% icon "mail" 14 %} Email delivery enabled</span>{% endif %}
+      </div>
+      <div class="prose">{{ announcement.body|linebreaks }}</div>
+      {% if announcement.meeting %}<p><strong>Meeting:</strong> <a href="{% url 'meetings:detail' announcement.meeting.pk %}">{{ announcement.meeting.title }}</a></p>{% endif %}
+      {% if announcement.document %}<p><strong>Related document:</strong> <a href="{% url 'records:detail' announcement.document.pk %}">{{ announcement.document.title }}</a></p>{% endif %}
+    </div>
+  </section>
+  <aside class="card">
+    <div class="card-body">
+      <h3>Distribution</h3>
+      <p><strong>{{ recipient_count }}</strong> notification recipients</p>
+      {% if announcement.publish_at %}<p>Scheduled: {{ announcement.publish_at|date:"d M Y H:i" }}</p>{% endif %}
+      {% if announcement.published_at %}<p>Published: {{ announcement.published_at|date:"d M Y H:i" }}</p>{% endif %}
+      {% if can_manage %}
+      <div class="stack-actions">
+        {% if announcement.status == "draft" or announcement.status == "scheduled" %}
+        <a class="btn btn-secondary" href="{% url 'communications:edit' announcement.pk %}">{% icon "pencil" 16 %}Edit</a>
+        <form method="post" action="{% url 'communications:publish' announcement.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-primary" type="submit">{% icon "send" 16 %}Publish now</button>
+        </form>
+        {% endif %}
+        {% if announcement.status != "archived" %}
+        <form method="post" action="{% url 'communications:archive' announcement.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-ghost" type="submit">{% icon "archive" 16 %}Archive</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

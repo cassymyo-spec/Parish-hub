@@ -149,6 +149,8 @@ class LeadershipAppointment(SyncModel):
         ]
 
     def clean(self):
+        if not self.committee_id or not self.congregant_id:
+            return
         c = self.committee
         person = self.congregant
         if not c or not person:

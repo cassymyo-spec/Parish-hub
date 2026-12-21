@@ -1,8 +1,70 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ document.title }} · Parish Hub{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="hint"><a href="{% url 'records:list' %}">Documents</a> / {{ document.get_category_display }}</p><h1>{{ document.title }}</h1><p>{{ document.get_scope_type_display }} · {{ document.scope_label }}{% if document.reference_number %} · {{ document.reference_number }}{% endif %}</p></div><span class="badge">{{ document.get_status_display }}</span></div>
-<section class="card pad"><div class="grid grid-2"><div><span class="hint">Effective date</span><p><b>{{ document.effective_date|date:"j M Y"|default:"Not specified" }}</b></p></div><div><span class="hint">Next review</span><p><b>{{ document.review_date|date:"j M Y"|default:"Not scheduled" }}</b></p></div></div>{% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}<p class="hint">Created {{ document.created_at|date:"j M Y H:i" }}{% if document.created_by %} by {{ document.created_by }}{% endif %}</p><div class="actions-row">{% if can_manage and document.status != "published" and document.status != "archived" %}<form method="post" action="{% url 'records:publish' document.pk %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Publish</button></form>{% endif %}{% if can_manage and document.status != "archived" %}<form method="post" action="{% url 'records:archive' document.pk %}" onsubmit="return confirm('Archive this document? Existing versions will be retained.');">{% csrf_token %}<button class="btn btn-ghost" type="submit">Archive</button></form>{% endif %}</div></section>
-<section class="card pad" style="margin-top:16px"><h2>File versions</h2><div class="table-wrap"><table><thead><tr><th>Version</th><th>File</th><th>Change summary</th><th>Uploaded by</th><th>Date</th><th></th></tr></thead><tbody>{% for version in document.versions.all %}<tr><td>v{{ version.version_number }}</td><td>{{ version.original_filename }}<p class="hint">{{ version.file_size|filesizeformat }}</p></td><td>{{ version.change_summary|default:"—" }}</td><td>{{ version.uploaded_by|default:"—" }}</td><td>{{ version.created_at|date:"j M Y H:i" }}</td><td><a class="btn btn-secondary" href="{% url 'records:version_download' version.pk %}">Download</a></td></tr>{% empty %}<tr><td colspan="6" class="hint">No file has been uploaded yet.</td></tr>{% endfor %}</tbody></table></div></section>
-{% if can_manage and document.status != "archived" %}<section class="card pad" style="margin-top:16px"><h2>Upload a new version</h2><p class="hint">Allowed: PDF, Word, Excel, PowerPoint and common image formats. Maximum file size: 20 MB. Previous versions are retained.</p><form method="post" enctype="multipart/form-data" action="{% url 'records:version_upload' document.pk %}" class="form-grid">{% csrf_token %}{{ version_form.as_p }}<button class="btn btn-primary" type="submit">Upload version</button></form></section>{% endif %}
+<div class="page-head">
+  <div>
+    <p class="hint"><a href="{% url 'records:list' %}">Documents</a> / {{ document.get_category_display }}</p>
+    <h1>{{ document.title }}</h1>
+    <p>{{ document.get_scope_type_display }} · {{ document.scope_label }}{% if document.reference_number %} · {{ document.reference_number }}{% endif %}</p>
+  </div>
+  <span class="badge">{{ document.get_status_display }}</span>
+</div>
+<section class="card pad">
+  <div class="grid-2">
+    <div><span class="hint">Effective date</span><p><b>{{ document.effective_date|date:"j M Y"|default:"Not specified" }}</b></p></div>
+    <div><span class="hint">Next review</span><p><b>{{ document.review_date|date:"j M Y"|default:"Not scheduled" }}</b></p></div>
+  </div>
+  {% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}
+  <p class="hint">Created {{ document.created_at|date:"j M Y H:i" }}{% if document.created_by %} by {{ document.created_by }}{% endif %}</p>
+  <div class="actions-row">
+    {% if can_manage and document.status != "published" and document.status != "archived" %}
+    <form method="post" action="{% url 'records:publish' document.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-secondary" type="submit">{% icon "send" 16 %}Publish</button>
+    </form>
+    {% endif %}
+    {% if can_manage and document.status != "archived" %}
+    <form method="post" action="{% url 'records:archive' document.pk %}" onsubmit="return confirm('Archive this document? Existing versions will be retained.');">
+      {% csrf_token %}
+      <button class="btn btn-ghost" type="submit">{% icon "archive" 16 %}Archive</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+<section class="card pad" style="margin-top:16px">
+  <h2>File versions</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Version</th><th>File</th><th>Change summary</th><th>Uploaded by</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+      {% for version in document.versions.all %}
+        <tr>
+          <td>v{{ version.version_number }}</td>
+          <td>{{ version.original_filename }}<p class="hint">{{ version.file_size|filesizeformat }}</p></td>
+          <td>{{ version.change_summary|default:"—" }}</td>
+          <td>{{ version.uploaded_by|default:"—" }}</td>
+          <td>{{ version.created_at|date:"j M Y H:i" }}</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'records:version_download' version.pk %}">{% icon "download" 14 %}Download</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="hint">No file has been uploaded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if can_manage and document.status != "archived" %}
+<section class="card pad" style="margin-top:16px">
+  <h2>Upload a new version</h2>
+  <p class="hint">Allowed: PDF, Word, Excel, PowerPoint and common image formats. Maximum file size: 20 MB. Previous versions are retained.</p>
+  <form method="post" enctype="multipart/form-data" action="{% url 'records:version_upload' document.pk %}" class="form-grid">
+    {% csrf_token %}
+    {% include "partials/form_fields.html" with form=version_form %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{% icon "upload" 16 %}Upload version</button>
+    </div>
+  </form>
+</section>
+{% endif %}
 {% endblock %}

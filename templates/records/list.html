@@ -2,7 +2,58 @@
 {% load ui %}
 {% block title %}Documents · Parish Hub{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Documents and Records</h1><p>Official policies, circulars, correspondence, reports and approved records.</p></div>{% if can_create %}<a class="btn btn-primary" href="{% url 'records:create' %}">{% icon "plus" 16 %}Add document</a>{% endif %}</div>
-<section class="card pad"><form method="get" class="form-grid"><div class="grid grid-3"><p><label for="q">Search</label><input class="form-control" id="q" name="q" value="{{ query }}" placeholder="Title, reference or description"></p><p><label for="category">Category</label><select class="form-control" id="category" name="category"><option value="">All categories</option>{% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></p><p><label for="status">Status</label><select class="form-control" id="status" name="status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></p></div><button class="btn btn-secondary" type="submit">Filter records</button></form></section>
-<div class="stack" style="margin-top:16px">{% for document in documents %}<section class="card pad"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div><h2 style="margin:0"><a href="{% url 'records:detail' document.pk %}">{{ document.title }}</a></h2><p class="hint">{{ document.get_category_display }} · {{ document.get_scope_type_display }} · {{ document.scope_label }}</p>{% if document.reference_number %}<p class="hint">Reference: {{ document.reference_number }}</p>{% endif %}</div><span class="badge">{{ document.get_status_display }}</span></div><p>{{ document.description|truncatechars:220 }}</p><p class="hint">Updated {{ document.updated_at|date:"j M Y" }} · {{ document.versions.count }} file version{{ document.versions.count|pluralize }}</p><a class="btn btn-secondary" href="{% url 'records:detail' document.pk %}">Open record</a></section>{% empty %}<section class="card pad empty-state"><h3>No documents found</h3><p>Add the first official document or adjust your filters.</p></section>{% endfor %}</div>
+<div class="page-head">
+  <div>
+    <h1>Documents and Records</h1>
+    <p>Official policies, circulars, correspondence, reports and approved records.</p>
+  </div>
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'records:create' %}">{% icon "plus" 16 %}Add document</a>{% endif %}
+</div>
+<section class="card pad">
+  <form method="get" class="filter-grid">
+    <div class="form-field">
+      <label for="q">Search</label>
+      <input id="q" name="q" value="{{ query }}" placeholder="Title, reference or description">
+    </div>
+    <div class="form-field">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All categories</option>
+        {% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-secondary" type="submit">{% icon "search" 16 %}Filter records</button>
+  </form>
+</section>
+<div class="stack" style="margin-top:16px">
+{% for document in documents %}
+<section class="card pad">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+    <div>
+      <h2 style="margin:0"><a href="{% url 'records:detail' document.pk %}">{{ document.title }}</a></h2>
+      <p class="hint">{{ document.get_category_display }} · {{ document.get_scope_type_display }} · {{ document.scope_label }}</p>
+      {% if document.reference_number %}<p class="hint">Reference: {{ document.reference_number }}</p>{% endif %}
+    </div>
+    <span class="badge">{{ document.get_status_display }}</span>
+  </div>
+  <p>{{ document.description|truncatechars:220 }}</p>
+  <p class="hint">Updated {{ document.updated_at|date:"j M Y" }} · {{ document.versions.count }} file version{{ document.versions.count|pluralize }}</p>
+  <div class="actions-row">
+    <a class="btn btn-secondary" href="{% url 'records:detail' document.pk %}">{% icon "folder-open" 16 %}Open record</a>
+  </div>
+</section>
+{% empty %}
+<div class="card pad empty-state">
+  <h3>No documents found</h3>
+  <p>Add the first official document or adjust your filters.</p>
+</div>
+{% endfor %}
+</div>
 {% endblock %}

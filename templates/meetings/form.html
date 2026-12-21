@@ -1,6 +1,20 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ title }} · Parish Hub{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ title }}</h1><p>Choose the organisational level and provide the meeting details.</p></div></div>
-<form method="post" class="card pad" style="max-width:820px">{% csrf_token %}{{ form.as_p }}<div class="form-actions"><a class="btn btn-secondary" href="{% url 'meetings:list' %}">Cancel</a><button class="btn btn-primary" type="submit">Save meeting</button></div></form>
+<div class="page-head">
+  <div>
+    <p class="hint"><a href="{% url 'meetings:list' %}">Meetings</a></p>
+    <h1>{{ title }}</h1>
+    <p>Choose the organisational level and provide the meeting details.</p>
+  </div>
+</div>
+<form method="post" class="card form-card">
+  {% csrf_token %}
+  <div class="form-grid">{% include "partials/form_fields.html" %}</div>
+  <div class="form-actions">
+    <a class="btn btn-secondary" href="{% url 'meetings:list' %}">{% icon "x" 16 %}Cancel</a>
+    <button class="btn btn-primary" type="submit">{% icon "check" 16 %}Save meeting</button>
+  </div>
+</form>
 {% endblock %}

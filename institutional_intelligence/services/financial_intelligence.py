@@ -1,5 +1,4 @@
 """Read-only financial intelligence built from posted Parish Hub transactions."""
-from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, F, Q, Sum, Value
@@ -30,6 +29,26 @@ def _balance_at(parish_ids, as_of):
         date__lte=as_of,
         date__gte=F("account__opening_date"),
         account__opening_date__lte=as_of,
+    ).aggregate(
+        income=Sum("amount", filter=Q(kind="income")),
+        expenses=Sum("amount", filter=Q(kind="expense")),
+    )
+    return opening + _money(movements["income"]) - _money(movements["expenses"])
+
+
+def _balance_before(parish_ids, day):
+    """Opening balance carried into ``day``: accounts open by then, movements before it."""
+    accounts = FinanceAccount.objects.filter(
+        parish_id__in=parish_ids,
+        opening_date__lte=day,
+    )
+    opening = accounts.aggregate(total=Sum("opening_balance"))["total"] or ZERO
+    movements = FinanceTransaction.objects.filter(
+        parish_id__in=parish_ids,
+        status="posted",
+        date__lt=day,
+        date__gte=F("account__opening_date"),
+        account__opening_date__lte=day,
     ).aggregate(
         income=Sum("amount", filter=Q(kind="income")),
         expenses=Sum("amount", filter=Q(kind="expense")),
@@ -95,7 +114,7 @@ def build_financial_intelligence(parishes, start, end):
         .order_by("-total", "category__name")[:10]
     )
 
-    opening_balance = _balance_at(parish_ids, start - timedelta(days=1))
+    opening_balance = _balance_before(parish_ids, start)
     closing_balance = _balance_at(parish_ids, end)
 
     # Comparisons are grouped by accessible parish. This remains meaningful

@@ -50,6 +50,7 @@ class LeadershipAppointmentForm(StyledMixin, forms.ModelForm):
     def __init__(self, *args, committee, **kwargs):
         super().__init__(*args, **kwargs)
         self.committee = committee
+        self.instance.committee = committee
         qs = Congregant.objects.filter(status="active")
         if committee.scope_type == "diocese":
             qs = qs.filter(parish__diocese=committee.diocese)
@@ -60,6 +61,13 @@ class LeadershipAppointmentForm(StyledMixin, forms.ModelForm):
         else:
             qs = qs.filter(outstation=committee.outstation)
         self.fields["congregant"].queryset = qs.select_related("parish", "outstation")
+
+    def clean(self):
+        data = super().clean()
+        person = data.get("congregant")
+        if person and LeadershipAppointment.objects.filter(committee=self.committee, congregant=person).exists():
+            raise forms.ValidationError("This person is already appointed to this committee.")
+        return data
 
 class GovernanceSettingsForm(StyledMixin, forms.ModelForm):
     class Meta:
