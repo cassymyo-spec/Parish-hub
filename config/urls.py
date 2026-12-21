@@ -12,6 +12,7 @@ urlpatterns = [
     path("", include("meetings.urls")),
     path("", include("records.urls")),
     path("", include("communications.urls")),
+    path("", include("institutional_intelligence.urls")),
     path("", include("core.urls")),
 ]
 

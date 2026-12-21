@@ -1,5 +1,6 @@
 # Parish Hub Documentation
 
+- [Institutional Intelligence — Phase 1](INSTITUTIONAL-INTELLIGENCE-PHASE-1.md) — dashboard foundation, organisational scope, membership indicators, data semantics, security and roadmap.
 - [Security implementation](SECURITY-IMPLEMENTATION.md) — tenant isolation, central permissions and PostgreSQL RLS.
 - [Leadership and governance](LEADERSHIP-GOVERNANCE.md) — committees, appointments and configurable tenure.
 - [Meetings, minutes and resolutions](MEETINGS-MINUTES-RESOLUTIONS.md) — meeting lifecycle, attendance, minutes, decisions and actions.

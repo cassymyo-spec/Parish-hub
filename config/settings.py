@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "meetings",
     "records",
     "communications",
+    "institutional_intelligence",
 ]
 
 MIDDLEWARE = [
