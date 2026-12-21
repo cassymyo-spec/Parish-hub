@@ -21,13 +21,14 @@ def shell(request):
         return {}
     from accounts.services import current_parish
 
+    from access_control.policies import has_permission
     match = getattr(request, "resolver_match", None)
     current = f"{match.app_name}:{match.url_name}" if match else ""
     section = current.split("_")[0] if current else ""
     items = []
     app = match.app_name if match else ""
     for name, label, icon, code, *ns in NAV:
-        if code and not user.can(code):
+        if code and not has_permission(user, code):
             continue
         prefix = name.split("_")[0]
         active = current == name or (name != "core:dashboard" and section == prefix)
@@ -38,10 +39,11 @@ def shell(request):
         if name == "accounts:user_list" and section == "accounts:role":
             active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})
-    if user.is_superuser or user.dioceses.exists():
+    has_diocese_scope = user.is_superuser or user.dioceses.exists() or user.organization_memberships.filter(is_active=True).exists()
+    if has_diocese_scope:
         items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "landmark", "active": current == "core:diocese"})
     if user.is_superuser:
-        items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "layers", "active": current.startswith(("core:parish_", "core:parishes", "core:overseer"))})
+        items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "layers", "active": current.startswith(("core:parish_", "core:parishes", "core:deanery", "core:overseer"))})
         items.insert(0, {"url": reverse("core:start"), "label": "Start", "icon": "home", "active": current == "core:start"})
     flash = [{"message": str(m.message), "type": m.level_tag or "info"} for m in get_messages(request)]
     return {"nav_items": items, "current_parish": current_parish(user), "flash": flash}

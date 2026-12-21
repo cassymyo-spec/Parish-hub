@@ -85,20 +85,22 @@ def icon(name, size=18):
 
 @register.filter
 def can(user, code):
-    return bool(user and user.is_authenticated and user.can(code))
+    from access_control.policies import has_permission
+    return has_permission(user, code)
 
 
 @register.inclusion_tag("partials/users_tabs.html", takes_context=True)
 def users_tabs(context, active):
     from accounts.models import Role
     from accounts.services import visible_users
+    from access_control.policies import has_permission
 
     user = context["request"].user
     return {
         "active": active,
         "user": user,
-        "user_total": visible_users(user).count() if user.can("users.view") else 0,
-        "role_total": Role.available(user.parish).count() if user.can("roles.view") else 0,
+        "user_total": visible_users(user).count() if has_permission(user, "users.view") else 0,
+        "role_total": Role.available(user.parish).count() if has_permission(user, "roles.view") else 0,
     }
 
 
@@ -125,11 +127,12 @@ TAB_GROUPS = {
 def section_tabs(context, group, active):
     from django.urls import reverse
 
+    from access_control.policies import has_permission
     user = context["request"].user
     tabs = [
         {"url": reverse(name), "label": label, "icon": icon, "on": name == active}
         for name, label, icon, code in TAB_GROUPS[group]
-        if user.can(code)
+        if has_permission(user, code)
     ]
     return {"tabs": tabs}
 

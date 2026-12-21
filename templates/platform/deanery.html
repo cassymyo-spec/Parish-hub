@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ deanery.name }} · Deanery · Parish Hub{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'core:deaneries' %}">{% icon "chevron-left" 16 %}Deaneries</a>
+<div class="page-head"><div><h1>{{ deanery.name }}</h1><p>{{ deanery.diocese.name }} Diocese</p></div>
+  <button class="btn btn-secondary" hx-get="{% url 'core:deanery_change' deanery.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit deanery</button>
+</div>
+{% include "platform/_tabs.html" %}
+<div class="cards">
+  {% for parish in parishes %}
+  <article class="card pcard">
+    <div><h2>{{ parish.name }}</h2><p>{{ parish.station_total }} outstations · {{ parish.member_total }} members</p></div>
+    <div class="actions"><a class="btn btn-primary btn-sm" href="{% url 'core:parish_manage' parish.pk %}">Manage parish</a></div>
+  </article>
+  {% empty %}<div class="card empty"><b>No parishes in this deanery</b>Add a parish and assign it to this deanery.</div>{% endfor %}
+</div>
+{% endblock %}

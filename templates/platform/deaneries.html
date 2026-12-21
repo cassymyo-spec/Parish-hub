@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Deaneries · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Deaneries</h1><p>Organise parishes under their diocesan deaneries.</p></div>
+  <button class="btn btn-primary" hx-get="{% url 'core:deanery_new' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add deanery</button></div>
+{% include "platform/_tabs.html" %}
+<div class="cards">
+  {% for deanery in deaneries %}
+  <article class="card pcard">
+    <div><h2>{{ deanery.name }}</h2><p>{{ deanery.diocese.name }}</p></div>
+    <dl><div><dt>Parishes</dt><dd>{{ deanery.parish_total }}</dd></div><div><dt>Outstations</dt><dd>{{ deanery.outstation_total }}</dd></div></dl>
+    <div class="actions"><span class="badge {% if deanery.is_active %}badge-green{% else %}badge-muted{% endif %}">{% if deanery.is_active %}Active{% else %}Inactive{% endif %}</span>
+      <a class="btn btn-primary btn-sm" href="{% url 'core:deanery_detail' deanery.pk %}">Open deanery</a>
+      <button class="btn btn-secondary btn-sm" hx-get="{% url 'core:deanery_change' deanery.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button></div>
+  </article>
+  {% empty %}<div class="card empty"><b>No deaneries yet</b>Create a deanery, then assign parishes to it.</div>{% endfor %}
+</div>
+{% endblock %}

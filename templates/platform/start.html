@@ -15,7 +15,7 @@
   <div class="card rows">
     {% for parish in parishes %}
     <div class="row"><span class="avatar">{{ parish.name|slice:":1" }}</span>
-      <div class="grow"><b>{{ parish.name }}</b><span>{{ parish.diocese|default:"No diocese" }}</span></div>
+      <div class="grow"><b>{{ parish.name }}</b><span>{{ parish.deanery.name|default:"No deanery" }} · {{ parish.diocese|default:"No diocese" }}</span></div>
       {% include "platform/_open.html" %}</div>
     {% empty %}<div class="empty"><b>No parishes yet</b>Add your first parish to begin.</div>{% endfor %}
   </div>

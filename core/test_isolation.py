@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import URLResolver, get_resolver, reverse
 
 from accounts.models import Role, User
-from core.models import Diocese, EmailSettings, Outstation, Parish
+from core.models import Deanery, Diocese, EmailSettings, Outstation, Parish
 from finance.models import FinanceAccount, FinanceCategory, FinanceTransaction
 from guilds.models import Guild, GuildMembership
 from people.models import Congregant, Family, Section
@@ -111,14 +111,18 @@ class IsolationTests(TestCase):
         self.client.logout()
         response = self.client.post(reverse("accounts:login"), {"username": "r@x.org", "password": "Pass12345!x"})
         self.assertRedirects(response, reverse("core:start"))
-        self.client.post(reverse("core:parish_new"), {"name": "C", "diocese": "D"})
+        diocese = Diocese.objects.create(name="D")
+        deanery = Deanery.objects.create(name="Central Deanery", diocese=diocese)
+        self.client.post(reverse("core:parish_new"), {"name": "C", "deanery": deanery.pk})
         parish = Parish.objects.get(name="C")
+        self.assertEqual(parish.diocese, diocese)
+        self.assertEqual(parish.deanery, deanery)
         role = Role.objects.get(name="Secretary", parish=None)
         data = {"email": "n@x.org", "first_name": "N", "last_name": "M", "role": role.pk}
         self.assertContains(self.client.post(reverse("core:parish_member_add", args=[parish.pk]), data), "Account created")
         user = User.objects.get(email="n@x.org")
         self.assertEqual((user.parish, user.must_change_password), (parish, True))
-        for url in ("core:start", "core:parishes", "core:overseers"):
+        for url in ("core:start", "core:parishes", "core:deaneries", "core:overseers"):
             self.assertEqual(self.client.get(reverse(url)).status_code, 200)
         self.assertContains(self.client.get(reverse("core:parish_manage", args=[parish.pk])), "n@x.org")
         self.client.post(reverse("core:parishmember_remove", args=[user.memberships.get().pk]))
@@ -174,3 +178,32 @@ class IsolationTests(TestCase):
             self.assertEqual(type(obj).objects.filter(pk=obj.pk).values().get(), before[key], key)
         certificate = reverse("sacraments:certificate", args=["baptism", self.objects["baptism"].pk])
         self.assertEqual(self.client.get(certificate).status_code, 403)
+
+
+class DeaneryHierarchyTests(TestCase):
+    def test_deanery_belongs_to_one_diocese_and_parish_inherits_diocese(self):
+        first_diocese = Diocese.objects.create(name="Diocese One")
+        second_diocese = Diocese.objects.create(name="Diocese Two")
+        first = Deanery.objects.create(name="Central", diocese=first_diocese)
+        second = Deanery.objects.create(name="Central", diocese=second_diocese)
+
+        parish = Parish.objects.create(name="St Peter", deanery=first)
+        self.assertEqual(parish.diocese_id, first_diocese.pk)
+        self.assertEqual(first.parishes.get(), parish)
+        self.assertNotEqual(first.pk, second.pk)
+
+    def test_deanery_names_are_unique_inside_a_diocese(self):
+        from django.db import IntegrityError, transaction
+
+        diocese = Diocese.objects.create(name="Diocese One")
+        Deanery.objects.create(name="Central", diocese=diocese)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Deanery.objects.create(name="Central", diocese=diocese)
+
+    def test_parish_platform_form_requires_a_deanery(self):
+        from core.forms import NewParishForm
+
+        form = NewParishForm(data={"name": "St Peter"})
+        self.assertFalse(form.is_valid())
+        self.assertIn("deanery", form.errors)

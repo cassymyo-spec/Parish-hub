@@ -3,7 +3,7 @@ from getpass import getpass
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import Role, User
-from core.models import Outstation, Parish
+from core.models import Deanery, Diocese, Outstation, Parish
 
 
 class Command(BaseCommand):
@@ -11,6 +11,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--parish", required=True)
+        parser.add_argument("--diocese", default="Unassigned Diocese")
+        parser.add_argument("--deanery", default="Unassigned Deanery")
         parser.add_argument("--email", required=True)
         parser.add_argument("--first-name", required=True)
         parser.add_argument("--last-name", required=True)
@@ -22,7 +24,23 @@ class Command(BaseCommand):
         password = opts["password"] or getpass("Password: ")
         if not password:
             raise CommandError("A password is required.")
-        parish, _ = Parish.objects.get_or_create(name=opts["parish"])
+        diocese, _ = Diocese.objects.get_or_create(name=opts["diocese"].strip())
+        deanery, _ = Deanery.objects.get_or_create(
+            diocese=diocese, name=opts["deanery"].strip()
+        )
+        parish = Parish.objects.filter(name=opts["parish"]).first()
+        if parish is None:
+            parish = Parish.objects.create(
+                name=opts["parish"], diocese=diocese, deanery=deanery
+            )
+        elif parish.deanery_id and parish.deanery_id != deanery.pk:
+            raise CommandError(
+                "A parish with that name already exists in another deanery."
+            )
+        else:
+            parish.deanery = deanery
+            parish.diocese = diocese
+            parish.save()
         for name in opts["outstation"]:
             Outstation.objects.get_or_create(parish=parish, name=name)
         role = Role.objects.get(name="Parish Admin", parish=None)

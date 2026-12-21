@@ -12,9 +12,16 @@ def temp_password(length=10):
 
 
 def record(actor, action, target_type, target_label, detail="", parish=None):
+    if parish is None and getattr(actor, "pk", None) and not getattr(actor, "is_superuser", False):
+        candidate = getattr(actor, "parish", None)
+        if candidate and not ParishMembership.objects.filter(user=actor, parish=candidate, is_active=True).exists():
+            candidate = None
+        parish = candidate
+    elif parish is None and getattr(actor, "is_superuser", False):
+        parish = getattr(actor, "parish", None)
     ActivityLog.objects.create(
         actor=actor if getattr(actor, "pk", None) else None,
-        parish=parish or getattr(actor, "parish", None),
+        parish=parish,
         action=action,
         target_type=target_type,
         target_label=target_label[:160],
@@ -23,6 +30,13 @@ def record(actor, action, target_type, target_label, detail="", parish=None):
 
 
 def log_login(sender, request, user, **kwargs):
+    # Login occurs before ActiveParishMiddleware can establish request context.
+    # Set a narrow actor context so the user's own login audit row is allowed.
+    from django.db import connection
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('parish_hub.user_id', %s, false)", [str(user.pk)])
+            cursor.execute("SELECT set_config('parish_hub.parish_id', %s, false)", [str(user.parish_id or "")])
     record(user, "login", "User", user.full_name)
 
 

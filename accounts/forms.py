@@ -163,7 +163,8 @@ class UserForm(StyledMixin, forms.ModelForm):
         self.fields["role"].required = False
         self.fields["role"].empty_label = None
 
-        self.can_create_role = actor.can("roles.create") and not editing_self
+        from access_control.policies import has_permission
+        self.can_create_role = has_permission(actor, "roles.create") and not editing_self
         if self.can_create_role:
             self.fields["new_role_from"].queryset = roles
             default = roles.filter(name="Read only").first()

@@ -1,17 +1,18 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import ParishMembership, Role, User
-from core.models import Diocese, Parish
+from core.models import Deanery, Diocese, Parish
 
 
 class Command(BaseCommand):
-    help = "Add a user to a parish or link a parish to a diocese."
+    help = "Add a user to a parish or link a parish to a deanery/diocese."
 
     def add_arguments(self, parser):
         parser.add_argument("--email")
         parser.add_argument("--parish")
         parser.add_argument("--role", default="Read only")
         parser.add_argument("--diocese")
+        parser.add_argument("--deanery")
 
     def handle(self, *args, **opts):
         try:
@@ -21,9 +22,17 @@ class Command(BaseCommand):
         except (User.DoesNotExist, Parish.DoesNotExist, Role.DoesNotExist) as exc:
             raise CommandError(str(exc))
         diocese = Diocese.objects.get_or_create(name=opts["diocese"])[0] if opts["diocese"] else None
-        if parish and diocese:
+        deanery = None
+        if opts["deanery"]:
+            if not diocese:
+                raise CommandError("--deanery requires --diocese.")
+            deanery, _ = Deanery.objects.get_or_create(diocese=diocese, name=opts["deanery"])
+        elif diocese and parish:
+            deanery, _ = Deanery.objects.get_or_create(diocese=diocese, name="Unassigned Deanery")
+        if parish and deanery:
+            parish.deanery = deanery
             parish.diocese = diocese
-            parish.save(update_fields=["diocese", "updated_at"])
+            parish.save(update_fields=["deanery", "diocese", "updated_at"])
         if user and diocese and not parish:
             diocese.overseers.add(user)
         if user and parish:

@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserCreationForm
 
-from .models import ActivityLog, Role, User
+from .models import ActivityLog, OrganizationMembership, Role, User
 
 
 class AdminUserCreationForm(UserCreationForm):
@@ -31,3 +31,5 @@ class UserAdmin(BaseUserAdmin):
 
 admin.site.register(Role)
 admin.site.register(ActivityLog)
+
+admin.site.register(OrganizationMembership)

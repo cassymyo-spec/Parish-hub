@@ -1,10 +1,9 @@
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.db import connection
 
-from core.models import Parish
-
-from .permissions import OVERSIGHT_CODES
+from access_control.policies import accessible_parishes, oversight_permissions_for
 from .services import bind
 
 EXEMPT_PREFIXES = ("/static/",)
@@ -34,6 +33,7 @@ class ForcePasswordChangeMiddleware:
 
 
 class ActiveParishMiddleware:
+    """Resolve the user's active parish from explicit, hierarchy-aware grants."""
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -44,26 +44,30 @@ class ActiveParishMiddleware:
                 user.memberships.filter(is_active=True, parish__is_active=True)
                 .select_related("parish", "role").prefetch_related("outstations")
             )
+            choices = list(accessible_parishes(user).select_related("diocese", "deanery"))
             wanted = request.session.get("parish_id")
-            choices = list(Parish.objects.filter(is_active=True)) if user.is_superuser else [m.parish for m in memberships]
-            overseen = []
-            if not user.is_superuser:
-                own = {p.pk for p in choices}
-                overseen = list(Parish.objects.filter(is_active=True, diocese__overseers=user).exclude(pk__in=own))
-                choices += overseen
             parish = (
-                next((p for p in choices if str(p.pk) == wanted), None)
+                next((p for p in choices if str(p.pk) == str(wanted)), None)
                 or next((p for p in choices if p.pk == user.parish_id), None)
                 or next(iter(choices), None)
             )
             match = next((m for m in memberships if parish and m.parish_id == parish.pk), None)
             bind(user, match)
+            user.parish_choices = choices
+            user.oversight = False
             if user.is_superuser:
                 user.parish = parish
                 user.membership = match
-            if parish in overseen:
+            elif parish and match is None:
+                # Diocese/deanery members and legacy diocesan overseers are
+                # read-only, even if their underlying role has write codes.
                 user.parish = parish
                 user.oversight = True
-                user.permission_codes = set(OVERSIGHT_CODES)
-            user.parish_choices = choices
+                user.permission_codes = oversight_permissions_for(user, parish)
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    selected_id = str(parish.pk) if parish else ""
+                    can_write = bool(user.is_superuser or match is not None)
+                    cursor.execute("SELECT set_config('parish_hub.parish_id', %s, true)", [selected_id])
+                    cursor.execute("SELECT set_config('parish_hub.can_write', %s, true)", ["1" if can_write else "0"])
         return self.get_response(request)

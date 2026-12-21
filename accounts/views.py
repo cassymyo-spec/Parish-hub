@@ -75,6 +75,8 @@ class SignInView(LoginView):
         return super().get_success_url()
 
     def form_valid(self, form):
+        from access_control.context import activate_request_context
+        activate_request_context(form.get_user(), self.request)
         response = super().form_valid(form)
         if not form.cleaned_data.get("remember_me"):
             self.request.session.set_expiry(0)
@@ -130,6 +132,8 @@ class ResetConfirmView(PasswordResetConfirmView):
     token_generator = reset_token_generator
 
     def form_valid(self, form):
+        from access_control.context import activate_request_context
+        activate_request_context(form.user, self.request)
         response = super().form_valid(form)
         User.objects.filter(pk=form.user.pk).update(must_change_password=False)
         record(form.user, "password_reset", "User", form.user.full_name, "Reset by email link")
@@ -236,11 +240,12 @@ def get_user(request, pk):
 
 @require("users.view")
 def user_detail(request, pk):
+    from access_control.policies import has_permission
     target = get_user(request, pk)
     ctx = {
         "person": target,
-        "manageable": request.user.can_manage(target) and request.user.can("users.edit"),
-        "deletable": request.user.can_manage(target) and request.user.can("users.delete"),
+        "manageable": request.user.can_manage(target) and has_permission(request.user, "users.edit"),
+        "deletable": request.user.can_manage(target) and has_permission(request.user, "users.delete"),
         "is_self": target.pk == request.user.pk,
     }
     return render(request, "users/_detail.html", ctx)
@@ -294,6 +299,7 @@ def user_edit(request, pk):
 
 @require("users.edit")
 def user_toggle_active(request, pk):
+    from access_control.policies import has_permission
     if request.method != "POST":
         return fail("Invalid request.")
     target = get_user(request, pk)
@@ -307,7 +313,7 @@ def user_toggle_active(request, pk):
     ctx = {
         "person": target,
         "manageable": True,
-        "deletable": request.user.can("users.delete"),
+        "deletable": has_permission(request.user, "users.delete"),
         "is_self": False,
     }
     response = render(request, "users/_detail.html", ctx)

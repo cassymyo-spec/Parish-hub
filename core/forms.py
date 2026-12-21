@@ -1,25 +1,68 @@
 from accounts.models import Role, User
 from accounts.forms import OutstationForm, ParishForm  # noqa: F401
 from django import forms
+from django.db import models
 
 from accounts.forms import StyledMixin
 
-from .models import Diocese, EmailSettings, Parish
+from .models import Deanery, Diocese, EmailSettings, Parish
 
 
 class NewParishForm(StyledMixin, forms.Form):
     name = forms.CharField(label="Parish name", max_length=120)
-    diocese = forms.CharField(max_length=120, required=False)
+    deanery = forms.ModelChoiceField(
+        queryset=Deanery.objects.select_related("diocese").filter(is_active=True),
+        label="Deanery",
+        empty_label="Choose a deanery",
+    )
 
     def __init__(self, *args, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance = instance
+        if instance and instance.deanery_id:
+            self.fields["deanery"].queryset = Deanery.objects.select_related("diocese").filter(
+                models.Q(is_active=True) | models.Q(pk=instance.deanery_id)
+            )
+            self.initial.setdefault("deanery", instance.deanery_id)
+
+    def clean_name(self):
+        return self.cleaned_data["name"].strip()
+
+    def clean(self):
+        data = super().clean()
+        name, deanery = data.get("name"), data.get("deanery")
+        if name and deanery and Parish.objects.filter(name__iexact=name, deanery=deanery).exclude(
+            pk=getattr(self.instance, "pk", None)
+        ).exists():
+            self.add_error("name", "A parish with this name already exists in that deanery.")
+        return data
+
+
+class DeaneryForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = Deanery
+        fields = ["diocese", "name", "is_active"]
+        widgets = {"is_active": forms.CheckboxInput()}
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
-        if Parish.objects.filter(name__iexact=name).exclude(pk=getattr(self.instance, "pk", None)).exists():
-            raise forms.ValidationError("That parish already exists.")
+        diocese = self.cleaned_data.get("diocese")
+        if diocese and Deanery.objects.filter(diocese=diocese, name__iexact=name).exclude(
+            pk=self.instance.pk
+        ).exists():
+            raise forms.ValidationError("A deanery with this name already exists in that diocese.")
         return name
+
+    def clean(self):
+        data = super().clean()
+        diocese = data.get("diocese")
+        if self.instance.pk and self.instance.parishes.exists() and diocese:
+            if diocese.pk != self.instance.diocese_id:
+                self.add_error(
+                    "diocese",
+                    "This deanery already contains parishes. Move its parishes to another deanery before changing its diocese.",
+                )
+        return data
 
 
 class AccountForm(StyledMixin, forms.Form):

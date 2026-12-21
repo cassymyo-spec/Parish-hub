@@ -52,7 +52,8 @@ class SectionPickForm(ScopedForm):
         section.queryset = Section.objects.filter(parish=self.parish)
         section.required = False
         self.radio("section", "No section")
-        if self.user and self.user.can("families.create"):
+        from access_control.policies import has_permission
+        if self.user and has_permission(self.user, "families.create"):
             section.add_field = "new_section_name"
             section.add_label = "section"
         else:

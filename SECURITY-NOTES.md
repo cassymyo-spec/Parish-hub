@@ -1,38 +1,79 @@
-# Parish Hub: security and performance notes
+# Parish Hub security model
 
-## Before you deploy (the patch is secure by default, so these are required)
-Set these environment variables on the server, or the app will refuse to start:
+## Identity, permission and scope
 
-| Variable | Value |
-|---|---|
-| `SECRET_KEY` | 50+ random characters (`python -c "import secrets;print(secrets.token_urlsafe(60))"`) |
-| `ALLOWED_HOSTS` | your domain, e.g. `parish.example.com` |
-| `CSRF_TRUSTED_ORIGINS` | `https://parish.example.com` |
-| `DEBUG` | leave unset in production (set `DEBUG=1` only on your dev machine) |
-| `FIELD_ENCRYPTION_KEYS` | optional, a Fernet key for the stored mail password |
-| `REDIS_URL` | optional but recommended: shared cache so the login lockout works across all workers |
-| `SECURE_SSL_REDIRECT=0` | only if HTTPS is not set up yet |
+Every protected operation must pass three checks:
 
-Then run:
-```
-pip install -r requirements.txt
-python manage.py makemigrations accounts   # adds the two activity-log indexes
-python manage.py migrate
-python manage.py collectstatic --noinput   # builds hashed, compressed static files
+1. The user is authenticated and active.
+2. The user has the required permission code.
+3. The user has an active organisational grant for the target parish.
+
+`access_control.policies` is the central policy engine. Views and templates should not independently infer access from role names, UI visibility or a submitted parish ID.
+
+- `ParishMembership` is the direct parish-level membership and the source of operational write access.
+- `OrganizationMembership` is a read-only grant at diocese or deanery level. It may grant only codes in the oversight allow-list.
+- A deanery grant covers only parishes assigned to that deanery. A diocese grant covers only parishes assigned to that diocese.
+- The active parish selector is populated from `accessible_parishes()`. A session-supplied parish ID is accepted only if it is in that set.
+- Every resource detail/edit/delete path must scope its object lookup to the active parish. UUIDs are identifiers, not authorisation.
+
+## Data integrity
+
+- Shared `SyncModel` validation rejects foreign-key relationships where both records have different `parish_id` values.
+- M2M signals reject cross-parish outstation assignments and guild advisor assignments.
+- Forms must continue to restrict foreign-key querysets to the active parish and the user's allowed outstations.
+- Do not use unvalidated `bulk_create()` or `QuerySet.update()` to change tenant foreign keys. Those operations bypass model `save()` validation.
+
+## PostgreSQL RLS
+
+The `access_control` migrations install PostgreSQL row-level policies on operational parish tables and hierarchy metadata.
+
+- Operational SELECT policies allow only the user's accessible parish UUID set (or a platform administrator context).
+- Restrictive INSERT/UPDATE/DELETE policies require the selected parish and a direct active parish membership context. Higher-level oversight is read-only.
+- Diocese, deanery and parish metadata are filtered by the user's hierarchy grants.
+- Organisation membership rows are visible to the member and platform administrators; only platform administrators may change them.
+- User and role tables remain protected by the central application policy because login and password-reset flows need pre-authentication account lookup. `visible_users()` and `Role.available(parish)` remain the required scoped access paths.
+
+`RLSContextMiddleware` must run immediately after Django `AuthenticationMiddleware`, before `ActiveParishMiddleware`. It seeds the authenticated session user ID before Django resolves the lazy user, discovers the allowed parish set, and uses transaction-local PostgreSQL settings. `ActiveParishMiddleware` then sets the selected parish and write flag. Transaction-local settings are cleared automatically when the request transaction ends.
+
+For login and password-reset requests that authenticate or resolve a user after middleware has run, `activate_request_context()` refreshes the transaction-local RLS context before login signals and audit writes.
+
+### Production database requirements
+
+1. Use PostgreSQL in production.
+2. The runtime database role must not be a PostgreSQL superuser, must not own tenant tables and must not have `BYPASSRLS`. Use a separate migration/table-owner role.
+3. Apply all migrations before enabling application traffic.
+4. Run PostgreSQL integration tests using the same runtime role. SQLite does not enforce RLS.
+5. Review active policies after deployment with `pg_policies`.
+6. Background jobs and management commands that access protected tables must use `access_control.context.tenant_context(...)` with an explicit parish or `platform_admin=True`. Never reuse a prior request's context.
+
+## Verification
+
+The suite includes:
+
+- Cross-parish UUID route isolation across the application URL set.
+- Foreign IDs in forms and lookup endpoints.
+- Deanery-only access, sibling-deanery and other-diocese denial.
+- Inactive membership revocation.
+- Read-only oversight permission enforcement.
+- Cross-parish model-link rejection in people, finance, sacraments and guilds.
+- Cross-parish M2M rejection and multi-parish membership regression coverage.
+- Diocesan overview metric permission checks.
+
+Run:
+
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --plan
 python manage.py test
 ```
-Existing passwords keep working; they are upgraded to Argon2 the next time each person signs in.
 
-## Content-Security-Policy rollout
-The policy ships in report-only mode, so nothing can break. Open the app, use every page, and check the browser console for
-"Content Security Policy" messages. When it is quiet, set `CSP_ENFORCE=1`.
-To tighten it further, move the inline `<script>` blocks into `app.js` and drop `'unsafe-inline'` from `script-src` (core/middleware.py).
+The build environment used to prepare this patch did not have Django installed and could not access package indexes. Python syntax compilation succeeded, but the Django test suite and PostgreSQL migration execution have not yet been run. Treat those as required pre-deployment verification, not as completed checks.
 
-## Not patched: needs files that were not in the zip
-- `accounts/throttle.py`: confirm it stores attempts in the shared cache and that `client_ip` only trusts `X-Forwarded-For` from your own proxy.
-- `templates/sw.js`: confirm the service worker never caches signed-in HTML or HTMX responses (only static files).
-- `config/urls.py`: move `/admin/` to a secret path or remove it; the app has its own user management.
-- `Congregant.national_id` is stored in plain text and searched with `icontains`. Consider encrypting it and searching by exact match.
-- Add database indexes for the search fields (on Postgres use `pg_trgm` for `icontains`) once the register passes a few thousand people.
-- Use PostgreSQL in production, and keep encrypted off-server backups.
-- Roles are global, not per parish. Fine for one parish; scope them if you ever host several.
+## Existing follow-up security work
+
+- `Congregant.national_id` remains plain text and searchable; evaluate encryption and exact-match search.
+- Confirm forwarded client IP handling in `accounts/throttle.py` trusts only the configured reverse proxy.
+- Confirm the service worker does not cache authenticated HTML or HTMX responses.
+- Review `/admin/` exposure and restrict it to trusted operators.
+- Keep encrypted off-server backups and review access to certificate uploads.

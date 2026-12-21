@@ -1,4 +1,7 @@
 from django.db import models
+from django.db.models.signals import m2m_changed
+from django.dispatch import receiver
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from core.models import Parish, SyncModel
 from people.models import Congregant
@@ -51,3 +54,14 @@ class GuildMembership(SyncModel):
 
     def __str__(self):
         return f"{self.congregant} — {self.guild}"
+
+
+@receiver(m2m_changed, sender=Guild.advisors.through)
+def enforce_advisor_tenant(sender, instance, action, reverse, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    if reverse:
+        if Guild.objects.filter(pk__in=pk_set).exclude(parish_id=instance.parish_id).exists():
+            raise ValidationError("A congregant can only advise guilds in their own parish.")
+    elif Congregant.objects.filter(pk__in=pk_set).exclude(parish_id=instance.parish_id).exists():
+        raise ValidationError("Guild advisors must belong to the same parish.")

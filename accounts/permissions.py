@@ -114,7 +114,8 @@ def require(code):
                 from django.contrib.auth.views import redirect_to_login
 
                 return redirect_to_login(request.get_full_path())
-            if not request.user.can(code):
+            from access_control.policies import has_permission
+            if not has_permission(request.user, code):
                 return forbidden(request)
             return view(request, *args, **kwargs)
 

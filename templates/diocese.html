@@ -7,8 +7,8 @@
     <thead><tr><th>Parish</th><th>Diocese</th><th>Congregants</th><th>Baptisms</th><th>Confirmations</th><th>Marriages</th><th>Income</th><th>Expense</th><th></th></tr></thead>
     <tbody>
       {% for r in rows %}
-      <tr><td>{{ r.parish.name }}</td><td>{{ r.parish.diocese }}</td><td>{{ r.congregants }}</td><td>{{ r.baptisms }}</td><td>{{ r.confirmations }}</td><td>{{ r.marriages }}</td><td>{{ r.income|floatformat:"2g" }}</td><td>{{ r.expense|floatformat:"2g" }}</td>
-        <td>{% if r.parish in user.parish_choices %}<form method="post" action="{% url 'accounts:switch_parish' %}" data-logout>{% csrf_token %}<input type="hidden" name="parish" value="{{ r.parish.pk }}"><input type="hidden" name="to" value="finance"><button class="btn btn-ghost" type="submit">View finances</button></form>{% endif %}</td></tr>
+      <tr><td>{{ r.parish.name }}</td><td>{{ r.parish.diocese }}</td><td>{{ r.congregants|default:"—" }}</td><td>{{ r.baptisms|default:"—" }}</td><td>{{ r.confirmations|default:"—" }}</td><td>{{ r.marriages|default:"—" }}</td><td>{% if r.income is not None %}{{ r.income|floatformat:"2g" }}{% else %}—{% endif %}</td><td>{% if r.expense is not None %}{{ r.expense|floatformat:"2g" }}{% else %}—{% endif %}</td>
+        <td>{% if r.can_finance and r.parish in user.parish_choices %}<form method="post" action="{% url 'accounts:switch_parish' %}" data-logout>{% csrf_token %}<input type="hidden" name="parish" value="{{ r.parish.pk }}"><input type="hidden" name="to" value="finance"><button class="btn btn-ghost" type="submit">View finances</button></form>{% endif %}</td></tr>
       {% empty %}<tr><td colspan="9">No parishes yet.</td></tr>{% endfor %}
     </tbody>
   </table>

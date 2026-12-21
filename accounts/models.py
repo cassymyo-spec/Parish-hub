@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
 
-from core.models import Outstation, Parish, SyncModel
+from core.models import Deanery, Diocese, Outstation, Parish, SyncModel
 
 from .permissions import ALL_CODES
 
@@ -231,6 +231,32 @@ def mirror_to_membership(sender, instance, raw=False, update_fields=None, **kwar
 
 
 @receiver(m2m_changed, sender=User.outstations.through)
+def enforce_user_outstation_tenant(sender, instance, action, reverse, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    from django.core.exceptions import ValidationError
+    if reverse:
+        if User.objects.filter(pk__in=pk_set).exclude(parish_id=instance.parish_id).exists():
+            raise ValidationError("A user can only be assigned outstations in their own parish.")
+    else:
+        stations = Outstation.objects.filter(pk__in=pk_set)
+        if instance.parish_id is None or stations.exclude(parish_id=instance.parish_id).exists():
+            raise ValidationError("A user can only be assigned outstations in their own parish.")
+
+
+@receiver(m2m_changed, sender=ParishMembership.outstations.through)
+def enforce_membership_outstation_tenant(sender, instance, action, reverse, pk_set, **kwargs):
+    if action != "pre_add" or not pk_set:
+        return
+    from django.core.exceptions import ValidationError
+    if reverse:
+        if ParishMembership.objects.filter(pk__in=pk_set).exclude(parish_id=instance.parish_id).exists():
+            raise ValidationError("An outstation can only be assigned to memberships in its own parish.")
+    elif Outstation.objects.filter(pk__in=pk_set).exclude(parish_id=instance.parish_id).exists():
+        raise ValidationError("A membership can only include outstations in its own parish.")
+
+
+@receiver(m2m_changed, sender=User.outstations.through)
 def mirror_outstations(sender, instance, action, reverse, **kwargs):
     if reverse or not action.startswith("post_"):
         return
@@ -248,6 +274,71 @@ def mirror_to_user(sender, instance, **kwargs):
 @receiver(post_delete, sender=ParishMembership)
 def clear_user(sender, instance, **kwargs):
     User.objects.filter(pk=instance.user_id, parish=instance.parish_id).update(parish=None, role=None)
+
+
+def default_oversight_permissions():
+    from .permissions import OVERSIGHT_CODES
+    return sorted(OVERSIGHT_CODES)
+
+
+class OrganizationMembership(SyncModel):
+    """Read-only oversight membership at diocese or deanery level.
+
+    Parish operations remain governed by ParishMembership. This model grants
+    visibility over descendant parishes, never automatic write authority.
+    """
+    DIOCESE = "diocese"
+    DEANERY = "deanery"
+    SCOPE_CHOICES = [(DIOCESE, "Diocese"), (DEANERY, "Deanery")]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="organization_memberships")
+    scope_type = models.CharField(max_length=12, choices=SCOPE_CHOICES)
+    diocese = models.ForeignKey(Diocese, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
+    deanery = models.ForeignKey(Deanery, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
+    permissions = models.JSONField(default=default_oversight_permissions, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["scope_type", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(scope_type="diocese", diocese__isnull=False, deanery__isnull=True)
+                    | models.Q(scope_type="deanery", diocese__isnull=True, deanery__isnull=False)
+                ),
+                name="org_membership_exactly_one_scope",
+            ),
+            models.UniqueConstraint(fields=["user", "diocese"], condition=models.Q(scope_type="diocese"), name="uniq_user_diocese_membership"),
+            models.UniqueConstraint(fields=["user", "deanery"], condition=models.Q(scope_type="deanery"), name="uniq_user_deanery_membership"),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from .permissions import OVERSIGHT_CODES
+        if self.scope_type == self.DIOCESE and (not self.diocese_id or self.deanery_id):
+            raise ValidationError("A diocesan membership must reference exactly one diocese.")
+        if self.scope_type == self.DEANERY and (not self.deanery_id or self.diocese_id):
+            raise ValidationError("A deanery membership must reference exactly one deanery.")
+        invalid = set(self.permissions or []) - set(OVERSIGHT_CODES)
+        if invalid:
+            raise ValidationError({"permissions": "Organisational memberships may grant read-only oversight permissions only."})
+
+    def save(self, *args, **kwargs):
+        # Model.clean protects admin/forms; repeat it here for scripts and jobs.
+        self.clean()
+        return super().save(*args, **kwargs)
+
+    def covers_parish(self, parish):
+        if not self.is_active:
+            return False
+        if self.scope_type == self.DIOCESE:
+            return parish.diocese_id == self.diocese_id
+        return parish.deanery_id == self.deanery_id
+
+    def __str__(self):
+        scope = self.diocese if self.scope_type == self.DIOCESE else self.deanery
+        return f"{self.user} — {scope}"
+
 
 
 class ActivityLog(SyncModel):

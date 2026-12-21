@@ -3,7 +3,7 @@
 {% block title %}{{ parish.name }} · Parish Hub{% endblock %}
 {% block content %}
 <a class="back" href="{% url 'core:parishes' %}">{% icon "chevron-left" 16 %}Parishes</a>
-<div class="page-head"><div><h1>{{ parish.name }}</h1><p>{{ parish.diocese|default:"No diocese" }}</p></div>
+<div class="page-head"><div><h1>{{ parish.name }}</h1><p>{{ parish.deanery.name|default:"No deanery" }} · {{ parish.diocese|default:"No diocese" }}</p></div>
   <div class="actions">
     <button class="btn btn-secondary" hx-get="{% url 'core:parish_change' parish.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>
     <button class="btn btn-primary" hx-get="{% url 'core:parish_member_add' parish.pk %}" hx-target="#modal-root">{% icon "plus" 16 %}Add member</button>

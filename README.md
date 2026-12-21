@@ -4,7 +4,7 @@ Setup
   python -m venv .venv && source .venv/bin/activate
   pip install -r requirements.txt
   python manage.py migrate
-  python manage.py bootstrap --parish "St Paul's Parish" --email you@parish.org --first-name Your --last-name Name --outstation Bvirindi --outstation "St Luke"
+  python manage.py bootstrap --parish "St Paul's Parish" --diocese Mutare --deanery "Mutare Deanery" --email you@parish.org --first-name Your --last-name Name --outstation Bvirindi --outstation "St Luke"
   python manage.py runserver
 
 Demo data (optional)
@@ -67,12 +67,28 @@ A planned enhancement is to connect Guilds & Congregants with the Finance module
 
 This is a future capability and is not part of the current guild or Finance implementation.
 
+## Organisational hierarchy
+
+The organisational structure is:
+
+`Diocese → Deanery → Parish → Outstation`
+
+- A diocese contains multiple deaneries.
+- A deanery belongs to exactly one diocese and contains multiple parishes.
+- A parish belongs to one deanery and contains multiple outstations.
+- An outstation belongs to exactly one parish.
+- Deanery names are unique within a diocese. Parish names are checked for uniqueness within a deanery. Outstation names are unique within a parish.
+- Parish retains its diocese foreign key for compatibility with existing diocesan reporting; the model derives it from the selected deanery on save.
+- Existing parishes are migrated into an `Unassigned Deanery` under their existing diocese. Parishes without a diocese are placed under an explicit `Unassigned Diocese` and `Unassigned Deanery`; administrators should reassign these records.
+
+Superusers manage deaneries from the Parishes area → Deaneries tab. Create a deanery under its diocese before creating or assigning parishes. Editing a parish's deanery is done from the platform parish editor. Parish outstations remain managed from the parish workspace.
+
 ## Multi-parish
 Each user has a membership per parish (role, locations). Users with several parishes switch from the account menu. Only superusers can see other parishes, add parishes and members (Parishes menu), or open any diocese. Diocese overseers (added from Parishes) get read-only finances, congregants, families, sacraments, guilds and totals for their own diocese.
 
     python manage.py bootstrap --parish "St Mary's" --email admin@stmarys.org --first-name A --last-name B
     python manage.py parish_access --email x@y.org --parish "St Mary's" --role Secretary
-    python manage.py parish_access --parish "St Mary's" --diocese Mutare
+    python manage.py parish_access --parish "St Mary's" --diocese Mutare --deanery "Mutare Deanery"
     python manage.py createsuperuser
 
 Email settings are for superusers. Shared roles are read only for parishes.

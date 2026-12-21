@@ -21,8 +21,8 @@ from accounts.permissions import forbidden, is_htmx, require, toast_header
 from accounts.services import current_parish, record, temp_password, visible_users
 from accounts.views import parse_uuid
 
-from .forms import EmailSettingsForm, MemberForm, NewParishForm, OutstationForm, OverseerForm, ParishForm
-from .models import Diocese, EmailSettings, Outstation, Parish
+from .forms import DeaneryForm, EmailSettingsForm, MemberForm, NewParishForm, OutstationForm, OverseerForm, ParishForm
+from .models import Deanery, Diocese, EmailSettings, Outstation, Parish
 
 
 def permission_denied(request, exception=None):
@@ -32,8 +32,9 @@ def permission_denied(request, exception=None):
 @login_required
 def dashboard(request):
     user = request.user
+    from access_control.policies import has_permission
     ctx = {}
-    if user.can("users.view"):
+    if has_permission(user, "users.view"):
         ctx["stats"] = visible_users(user).aggregate(
             total=Count("pk"),
             clergy=Count("pk", filter=Q(user_type="clergy")),
@@ -42,7 +43,7 @@ def dashboard(request):
             inactive=Count("pk", filter=Q(is_active=False)),
         )
     parish = current_parish(user)
-    if parish and user.can("congregants.view"):
+    if parish and has_permission(user, "congregants.view"):
         from people.models import Family, Congregant
         from sacraments.models import Baptism
 
@@ -121,7 +122,7 @@ def dashboard(request):
         ]
         ctx["growth_max"] = max([x["value"] for x in ctx["growth_months"]] or [0]) or 1
     ctx["outstation_count"] = parish.outstations.filter(is_active=True).count() if parish else 0
-    if user.can("logs.view"):
+    if has_permission(user, "logs.view"):
         logs = ActivityLog.objects.select_related("actor")
         if user.parish_id or not user.is_superuser:
             logs = logs.filter(parish=user.parish)
@@ -172,8 +173,8 @@ def parish_detail(request):
 @require("parish.edit")
 def parish_edit(request):
     parish = parish_for(request)
-    if parish is None and not request.user.is_superuser:
-        return forbidden(request)
+    if parish is None:
+        return redirect("core:parishes") if request.user.is_superuser else forbidden(request)
     form = ParishForm(request.POST or None, instance=parish)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
@@ -242,7 +243,8 @@ def outstation_delete(request, pk):
 
 @require("settings.view")
 def settings_page(request):
-    return render(request, "settings/index.html", {"conf": EmailSettings.load(), "can_edit": request.user.can("settings.edit")})
+    from access_control.policies import has_permission
+    return render(request, "settings/index.html", {"conf": EmailSettings.load(), "can_edit": has_permission(request.user, "settings.edit")})
 
 
 @require("settings.edit")
@@ -285,24 +287,31 @@ def settings_test_email(request):
 @login_required
 def diocese(request):
     from finance.models import FinanceTransaction
+    from access_control.policies import accessible_parishes, permission_codes_for
 
-    mine = request.user.dioceses.all()
-    if not (request.user.is_superuser or mine):
+    if not request.user.is_superuser and not request.user.dioceses.exists() and not request.user.organization_memberships.filter(is_active=True).exists():
         return forbidden(request)
     year = timezone.localdate().year
     rows = []
-    for parish in Parish.objects.filter(diocese__in=Diocese.objects.all() if request.user.is_superuser else mine, is_active=True).select_related("diocese"):
-        money = FinanceTransaction.objects.filter(parish=parish, status="posted", date__year=year).aggregate(
-            income=Sum("amount", filter=Q(kind="income")), expense=Sum("amount", filter=Q(kind="expense"))
-        )
+    for parish in accessible_parishes(request.user).select_related("diocese", "deanery"):
+        codes = permission_codes_for(request.user, parish)
+        can_people = "congregants.view" in codes
+        can_sacraments = "sacraments.view" in codes
+        can_finance = "finance.view" in codes
+        money = {"income": None, "expense": None}
+        if can_finance:
+            money = FinanceTransaction.objects.filter(parish=parish, status="posted", date__year=year).aggregate(
+                income=Sum("amount", filter=Q(kind="income")), expense=Sum("amount", filter=Q(kind="expense"))
+            )
         rows.append({
             "parish": parish,
-            "congregants": parish.congregants.filter(status="active").count(),
-            "baptisms": parish.baptisms.filter(date__year=year).count(),
-            "confirmations": parish.confirmations.filter(date__year=year).count(),
-            "marriages": parish.marriages.filter(date__year=year).count(),
-            "income": money["income"] or 0,
-            "expense": money["expense"] or 0,
+            "congregants": parish.congregants.filter(status="active").count() if can_people else None,
+            "baptisms": parish.baptisms.filter(date__year=year).count() if can_sacraments else None,
+            "confirmations": parish.confirmations.filter(date__year=year).count() if can_sacraments else None,
+            "marriages": parish.marriages.filter(date__year=year).count() if can_sacraments else None,
+            "income": money["income"],
+            "expense": money["expense"],
+            "can_finance": can_finance,
         })
     return render(request, "diocese.html", {"rows": rows, "year": year})
 
@@ -325,7 +334,7 @@ def superuser_only(view):
 
 
 def parish_cards():
-    return Parish.objects.select_related("diocese").annotate(
+    return Parish.objects.select_related("diocese", "deanery").annotate(
         member_total=Count("memberships", distinct=True),
         station_total=Count("outstations", distinct=True),
         people_total=Count("congregants", distinct=True),
@@ -348,13 +357,54 @@ def start(request):
 
 @superuser_only
 def parishes(request):
-    return render(request, "platform/parishes.html", {"parishes": parish_cards(), "tab": "parishes"})
+    return render(request, "platform/parishes.html", {
+        "parishes": parish_cards(), "tab": "parishes",
+        "deanery_count": Deanery.objects.count(),
+    })
+
+
+@superuser_only
+def deaneries(request):
+    rows = Deanery.objects.select_related("diocese").annotate(
+        parish_total=Count("parishes", distinct=True),
+        outstation_total=Count("parishes__outstations", distinct=True),
+    )
+    return render(request, "platform/deaneries.html", {"deaneries": rows, "tab": "deaneries"})
+
+
+@superuser_only
+def deanery_detail(request, pk):
+    deanery = get_object_or_404(Deanery.objects.select_related("diocese"), pk=pk)
+    parishes = parish_cards().filter(deanery=deanery)
+    return render(request, "platform/deanery.html", {"deanery": deanery, "parishes": parishes})
+
+
+@superuser_only
+def deanery_new(request):
+    form = DeaneryForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        deanery = form.save()
+        record(request.user, "created", "Deanery", deanery.name, deanery.diocese.name)
+        return go(request, reverse("core:deaneries"), f"{deanery.name} created.")
+    return modal(request, form, "Add deanery", "Add deanery")
+
+
+@superuser_only
+def deanery_change(request, pk):
+    deanery = get_object_or_404(Deanery, pk=pk)
+    form = DeaneryForm(request.POST or None, instance=deanery)
+    if request.method == "POST" and form.is_valid():
+        deanery = form.save()
+        record(request.user, "updated", "Deanery", deanery.name, deanery.diocese.name)
+        return go(request, reverse("core:deaneries"), f"{deanery.name} saved.")
+    return modal(request, form, "Edit deanery", "Save deanery")
 
 
 def save_parish(request, form, parish):
-    name = form.cleaned_data["diocese"].strip()
+    deanery = form.cleaned_data["deanery"]
     parish.name = form.cleaned_data["name"]
-    parish.diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
+    parish.deanery = deanery
+    parish.diocese = deanery.diocese
     parish.save()
     record(request.user, "updated", "Parish", parish.name, parish=parish)
     return go(request, reverse("core:parish_manage", args=[parish.pk]), f"{parish.name} saved.")
@@ -371,7 +421,7 @@ def parish_new(request):
 @superuser_only
 def parish_change(request, pk):
     parish = get_object_or_404(Parish, pk=pk)
-    initial = {"name": parish.name, "diocese": parish.diocese.name if parish.diocese else ""}
+    initial = {"name": parish.name, "deanery": parish.deanery_id}
     form = NewParishForm(request.POST or None, initial=initial, instance=parish)
     if request.method == "POST" and form.is_valid():
         return save_parish(request, form, parish)

@@ -39,14 +39,11 @@ def congregant_lookup(request):
     user = request.user
     if not user.is_authenticated:
         return JsonResponse({"detail": "Authentication required."}, status=403)
-    if not (
-        user.can("sacraments.view")
-        or user.can("sacraments.create")
-        or user.can("sacraments.edit")
-        or user.can("congregants.view")
-        or user.can("finance.create")
-        or user.can("finance.edit")
-    ):
+    from access_control.policies import has_permission
+    if not any(has_permission(user, code) for code in (
+        "sacraments.view", "sacraments.create", "sacraments.edit",
+        "congregants.view", "finance.create", "finance.edit",
+    )):
         return JsonResponse({"detail": "Not allowed."}, status=403)
     parish = current_parish(user)
     if parish is None:
@@ -170,7 +167,8 @@ def congregant_detail(request, obj):
         "confirmation": getattr(obj, "confirmation", None),
         "marriages": marriages,
     }
-    if request.user.can("finance.view"):
+    from access_control.policies import has_permission
+    if has_permission(request.user, "finance.view"):
         ctx.update(congregant_contributions(obj))
     return ctx
 
