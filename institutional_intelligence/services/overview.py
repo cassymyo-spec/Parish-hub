@@ -6,6 +6,7 @@ from django.utils import timezone
 from access_control.policies import accessible_parishes
 from core.models import Deanery, Diocese, Outstation
 from people.models import Congregant
+from .comparisons import build_comparisons
 
 
 def _parse_date(value, fallback):
@@ -59,6 +60,7 @@ def build_overview(user, params):
 
     parish_ids = parishes.values("pk")
     people = Congregant.objects.filter(parish_id__in=parish_ids)
+    comparison_outstations = outstations
     if outstation_id and outstations.filter(pk=outstation_id).exists():
         outstations = outstations.filter(pk=outstation_id)
         people = people.filter(outstation_id=outstation_id)
@@ -106,6 +108,7 @@ def build_overview(user, params):
             "outstations": outstations.count(),
         },
         "membership": membership,
+        "comparisons": build_comparisons(parishes, comparison_outstations, {"diocese": diocese_id, "deanery": deanery_id, "parish": parish_id}, start, end),
         "outstation_distribution": outstation_distribution,
         "unassigned_outstation_members": unassigned,
         "data_quality": {

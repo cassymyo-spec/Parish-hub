@@ -203,7 +203,7 @@ These are roadmap capabilities, not currently available Phase 1 features.
 
 Recommended implementation order after the foundation:
 
-1. Institutional comparison views across authorised dioceses, deaneries, parishes and outstations.
+1. Institutional comparison views across authorised dioceses, deaneries, parishes and outstations (implemented in Phase 2; see `INSTITUTIONAL-INTELLIGENCE-PHASE-2.md`).
 2. Financial intelligence, including a distinct expected-contribution/obligation model and reconciliation against actual receipts.
 3. Membership history and growth/retention analytics.
 4. Sacramental and funeral/pastoral statistics using the classification above.

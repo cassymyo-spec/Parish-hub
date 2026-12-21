@@ -110,3 +110,7 @@ The `records` application maintains official document registers across Diocese, 
 The `communications` application provides targeted announcements, official circulars, meeting invitations and urgent notices across Diocese, Deanery, Parish and Outstation scopes. It includes draft/scheduled/published/archived lifecycles, in-app notification inboxes, read tracking, optional email delivery, links to meetings and official records, and a scheduled-publishing management command. The first release sends to active Parish Hub user accounts; SMS and WhatsApp integrations are future work. See `documentation/COMMUNICATIONS-AND-NOTIFICATIONS.md`.
 
 To publish scheduled announcements automatically, run `python manage.py publish_scheduled_announcements` from cron or an existing task scheduler every few minutes. Configure and test the existing email backend before enabling email delivery.
+
+## Institutional Intelligence
+
+The `institutional_intelligence` app provides a permission-scoped, read-only institutional overview and hierarchical membership comparisons. Phase 1 covers organisational coverage, membership snapshots, demographic completeness and outstation distribution. Phase 2 compares accessible dioceses, deaneries, parishes or outstations according to the selected organisational scope. See `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-1.md` and `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-2.md` for metric definitions, limitations and verification instructions.

@@ -6,3 +6,4 @@
 - [Meetings, minutes and resolutions](MEETINGS-MINUTES-RESOLUTIONS.md) — meeting lifecycle, attendance, minutes, decisions and actions.
 - [Document and records management](DOCUMENT-AND-RECORDS-MANAGEMENT.md) — official records, versioning and private downloads.
 - [Communications and notifications](COMMUNICATIONS-AND-NOTIFICATIONS.md) — announcements, audience targeting, inbox and email delivery.
+- [Institutional Intelligence — Phase 2: Performance Comparisons](INSTITUTIONAL-INTELLIGENCE-PHASE-2.md) — hierarchical peer comparisons, membership indicators, scope rules and verification notes.
