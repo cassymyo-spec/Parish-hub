@@ -140,8 +140,10 @@ TAB_GROUPS = {
     ],
     "sacraments": [
         ("sacraments:baptism_list", "Baptisms", "droplet", "sacraments.view"),
+        ("sacraments:communion_list", "First communion", "book-open", "sacraments.view"),
         ("sacraments:confirmation_list", "Confirmations", "award", "sacraments.view"),
         ("sacraments:marriage_list", "Marriages", "heart", "sacraments.view"),
+        ("sacraments:ordination_list", "Ordinations", "church", "sacraments.view"),
     ],
 }
 

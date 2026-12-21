@@ -8,7 +8,7 @@ from core.crud import DateInput, ScopedForm
 from core.widgets import FileUploadInput, LookupSelect
 from people.views import congregant_qs
 
-from .models import Baptism, Confirmation, Marriage
+from .models import Baptism, Confirmation, FirstCommunion, Marriage, Ordination
 
 
 class PersonChoice(forms.ModelChoiceField):
@@ -162,3 +162,52 @@ class MarriageForm(SacramentForm):
         if data.get("groom") and data.get("groom") == data.get("bride"):
             self.add_error("bride", "The bride and groom cannot be the same person.")
         return data
+
+
+class PersonSacramentForm(SacramentForm):
+    SCOPE = "baptised"
+    HELP = "Only baptised people are listed."
+
+    def eligible(self, people):
+        return people.filter(baptism__isnull=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        people = congregant_qs(self.user, self.parish)
+        pk = self.instance.congregant_id
+        qs = people.filter(pk=pk) if pk else self.eligible(people)
+        self.fields["congregant"] = people_field("Person", qs.order_by("last_name", "first_name"), self.SCOPE, help_text=self.HELP)
+        self.set_lookup("congregant", include=pk)
+        if pk:
+            self.fields["congregant"].disabled = True
+
+    def clean(self):
+        data = super().clean()
+        person, when = data.get("congregant"), data.get("date")
+        baptism = getattr(person, "baptism", None) if person else None
+        if baptism and when and when < baptism.date:
+            self.add_error("date", "This cannot be before the baptism.")
+        return data
+
+
+class FirstCommunionForm(PersonSacramentForm):
+    KIND = "communion"
+    SCOPE = "communicable"
+    HELP = "Only baptised people without a first communion record are listed."
+
+    class Meta:
+        model = FirstCommunion
+        fields = ["congregant", "date", "place", "minister", "register_no", "certificate_file", "notes"]
+        widgets = {"date": DateInput(), "certificate_file": FileUploadInput()}
+
+    def eligible(self, people):
+        return people.filter(baptism__isnull=False, first_communion__isnull=True)
+
+
+class OrdinationForm(PersonSacramentForm):
+    KIND = "ordination"
+
+    class Meta:
+        model = Ordination
+        fields = ["congregant", "order", "date", "place", "minister", "register_no", "certificate_file", "notes"]
+        widgets = {"date": DateInput(), "certificate_file": FileUploadInput()}

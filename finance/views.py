@@ -36,7 +36,7 @@ def parse_period(request):
 
 
 def transaction_queryset(parish):
-    return FinanceTransaction.objects.filter(parish=parish).select_related("account", "category", "created_by")
+    return FinanceTransaction.objects.filter(parish=parish, account__guild__isnull=True).select_related("account", "category", "created_by")
 
 
 def parse_uuid(value):
@@ -78,11 +78,11 @@ def dashboard(request):
     )
     income = totals["income"] or Decimal("0")
     expenses = totals["expenses"] or Decimal("0")
-    opening = sum((a.balance_at(start - timedelta(days=1)) for a in parish.finance_accounts.all()), Decimal("0"))
+    opening = sum((a.balance_at(start - timedelta(days=1)) for a in parish.finance_accounts.filter(guild__isnull=True)), Decimal("0"))
     closing = opening + income - expenses
     recent = qs[:8]
     categories = FinanceCategory.objects.filter(parish=parish, is_active=True)
-    accounts = list(parish.finance_accounts.filter(is_active=True))
+    accounts = list(parish.finance_accounts.filter(is_active=True, guild__isnull=True))
     account_rows = [{"account": account, "balance": account.balance_at()} for account in accounts]
 
     # Analytics are aggregated from posted transactions in the selected period.
@@ -123,7 +123,7 @@ def cashbook(request):
     start, end = parse_period(request)
     account_id = request.GET.get("account", "")
     category_id = request.GET.get("category", "")
-    accounts = parish.finance_accounts.filter(is_active=True)
+    accounts = parish.finance_accounts.filter(is_active=True, guild__isnull=True)
     categories = parish.finance_categories.filter(is_active=True)
     account_uuid, category_uuid = parse_uuid(account_id), parse_uuid(category_id)
     account = accounts.filter(pk=account_uuid).first() if account_uuid else None
@@ -136,7 +136,7 @@ def cashbook(request):
         opening = account.balance_at(start - timedelta(days=1))
     else:
         opening = Decimal("0")
-        for acc in parish.finance_accounts.all():
+        for acc in parish.finance_accounts.filter(guild__isnull=True):
             opening += acc.balance_at(start - timedelta(days=1))
     receipts = rows.filter(kind="income").order_by("date", "created_at")
     payments = rows.filter(kind="expense").order_by("date", "created_at")
@@ -164,7 +164,7 @@ def transaction_list(request):
     status = request.GET.get("status", "posted")
     search = request.GET.get("q", "").strip()
     all_categories = list(parish.finance_categories.all())
-    all_accounts = list(parish.finance_accounts.all())
+    all_accounts = list(parish.finance_accounts.filter(guild__isnull=True))
     selected_category = next((item for item in all_categories if str(item.pk) == category), None)
     selected_account = next((item for item in all_accounts if str(item.pk) == account), None)
     if kind not in ("income", "expense"):
@@ -239,7 +239,7 @@ def transaction_form_context(parish, form, title):
         "show_congregant": show_congregant,
         "title": title,
         "today": timezone.localdate(),
-        "has_accounts": parish.finance_accounts.filter(is_active=True).exists(),
+        "has_accounts": parish.finance_accounts.filter(is_active=True, guild__isnull=True).exists(),
         "has_categories": parish.finance_categories.filter(is_active=True).exists(),
     }
 
@@ -263,9 +263,12 @@ def transaction_create(request):
 @require("finance.edit")
 def transaction_edit(request, pk):
     parish = parish_required(request)
-    obj = get_object_or_404(FinanceTransaction, pk=pk, parish=parish)
+    obj = get_object_or_404(FinanceTransaction, pk=pk, parish=parish, account__guild__isnull=True)
     if obj.status == "void":
         messages.error(request, "Voided transactions cannot be edited.")
+        return redirect("finance:transactions")
+    if obj.transfer_ref:
+        messages.error(request, "Transfers cannot be edited. Void it and transfer again.")
         return redirect("finance:transactions")
     ensure_defaults(parish)
     form = FinanceTransactionForm(request.POST or None, instance=obj, parish=parish, user=request.user)
@@ -282,12 +285,10 @@ def transaction_edit(request, pk):
 @require("finance.edit")
 def transaction_delete(request, pk):
     parish = parish_required(request)
-    obj = get_object_or_404(FinanceTransaction, pk=pk, parish=parish)
+    obj = get_object_or_404(FinanceTransaction, pk=pk, parish=parish, account__guild__isnull=True)
     if request.method == "POST":
         # Financial history is retained: deletion is a void action.
-        obj.status = "void"
-        obj.updated_by = request.user
-        obj.save()
+        obj.void(request.user)
         record(request.user, "deleted", "Finance transaction", obj.description, parish=parish)
         messages.success(request, "Transaction voided; its audit history has been retained.")
     return redirect("finance:transactions")
@@ -358,7 +359,7 @@ def category_edit(request, pk):
 def accounts(request):
     parish = parish_required(request)
     if not parish: return render(request, "finance/empty.html")
-    rows = [{"account": account, "balance": account.balance_at()} for account in parish.finance_accounts.all()]
+    rows = [{"account": account, "balance": account.balance_at()} for account in parish.finance_accounts.filter(guild__isnull=True)]
     active_rows = [row for row in rows if row["account"].is_active]
     return render(request, "finance/accounts.html", {
         "accounts": rows,
@@ -402,7 +403,7 @@ def account_create(request):
 @require("finance.edit")
 def account_edit(request, pk):
     parish = parish_required(request)
-    obj = get_object_or_404(FinanceAccount, pk=pk, parish=parish)
+    obj = get_object_or_404(FinanceAccount, pk=pk, parish=parish, guild__isnull=True)
     form = FinanceAccountForm(request.POST or None, instance=obj, parish=parish)
     if request.method == "POST" and form.is_valid():
         form.save()

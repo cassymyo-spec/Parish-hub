@@ -1,0 +1,7 @@
+{% load ui %}<details class="add" {% if form.errors %}open{% endif %}>
+  <summary class="btn btn-secondary">{% icon "plus" 16 %}{{ label }}</summary>
+  <form class="form" method="post" action="{{ action }}" {% if form.is_multipart %}enctype="multipart/form-data"{% endif %}>
+    {% csrf_token %}{% for field in form %}{% include "partials/field.html" %}{% endfor %}
+    <div class="modal-foot"><button class="btn btn-primary" type="submit">{{ label }}</button></div>
+  </form>
+</details>

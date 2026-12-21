@@ -1,0 +1,16 @@
+{% extends request.META.HTTP_HX_REQUEST|yesno:"partials/modal.html,base.html" %}
+{% load ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% if not request.META.HTTP_HX_REQUEST %}<div class="page-head"><div><h1>{{ title }}</h1></div></div>{% endif %}
+<form class="form {% if request.META.HTTP_HX_REQUEST %}modal-body{% else %}card form-card{% endif %}" method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% if subtitle %}<p class="hint">{{ subtitle }}</p>{% endif %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+  {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+  <div class="modal-foot sticky">
+    {% if request.META.HTTP_HX_REQUEST %}<button class="btn btn-ghost" type="button" data-close>Cancel</button>{% else %}<a class="btn btn-ghost" href="javascript:history.back()">Cancel</a>{% endif %}
+    <button class="btn btn-primary" type="submit">{{ submit_label|default:"Save" }}</button>
+  </div>
+</form>
+{% endblock %}

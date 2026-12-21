@@ -1,7 +1,73 @@
-{% extends "base.html" %}{% block title %}{{ guild.name }} · Parish Hub{% endblock %}{% block content %}
-<div class="page-head"><div><p class="eyebrow">GUILDS / {{ guild.get_age_group_display }}</p><h1>{{ guild.name }}</h1><p class="muted">{% if guild.get_age_group_display == "Youth" and guild.advisors.exists %}Advisors: {% for advisor in guild.advisors.all %}{{ advisor.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %} · {% endif %}{% if guild.leader %}Leader: {{ guild.leader }} · {% endif %}{{ memberships|length }} active members</p></div><div class="head-actions"><a class="btn btn-secondary" href="{% url 'guilds:edit' guild.pk %}">Edit guild</a><a class="btn btn-primary" href="{% url 'guilds:member_add' guild.pk %}">＋ Add congregant</a></div></div>
-<div class="profile-stat-row"><div class="profile-stat"><small>Active members</small><strong>{{ memberships|length }}</strong></div><div class="profile-stat"><small>Age group</small><strong style="font-size:15px">{{ guild.get_age_group_display }}</strong></div><div class="profile-stat"><small>Guild leader</small><strong style="font-size:14px">{{ guild.leader|default:"Not assigned" }}</strong></div></div>
-{% if guild.description %}<section class="profile-section"><div class="profile-section-head"><div><h2>About this guild</h2><p>Guild information and purpose.</p></div></div><p>{{ guild.description }}</p></section>{% endif %}
-<section class="profile-section"><div class="profile-section-head"><div><h2>Membership register</h2><p>Congregants currently belonging to this guild.</p></div><span class="pill">{{ memberships|length }} active</span></div><div class="profile-table-wrap"><table><thead><tr><th>Congregant</th><th>Phone</th><th>Joined</th><th>Actions</th></tr></thead><tbody>{% for item in memberships %}<tr><td><strong>{{ item.congregant.full_name }}</strong><div class="muted">{{ item.congregant.get_gender_display|default:"Congregant" }}</div></td><td>{{ item.congregant.phone|default:"—" }}</td><td>{{ item.joined_on }}</td><td><a href="{% url 'guilds:transfer' item.pk %}">Transfer</a> · <form method="post" action="{% url 'guilds:leave' item.pk %}" style="display:inline">{% csrf_token %}<button class="link-button" type="submit" onclick="return confirm('End this guild membership?')">End membership</button></form></td></tr>{% empty %}<tr><td colspan="4" class="muted">No congregants have been added yet.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="profile-section"><div class="profile-section-head"><div><h2>Membership history</h2><p>Transfers and ended memberships remain in the history.</p></div></div><div class="profile-table-wrap"><table><thead><tr><th>Congregant</th><th>Joined</th><th>Ended</th><th>Status</th></tr></thead><tbody>{% for item in history %}<tr><td>{{ item.congregant.full_name }}</td><td>{{ item.joined_on }}</td><td>{{ item.ended_on|default:"—" }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="4" class="muted">No membership history yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% extends "base.html" %}{% load ui %}
+{% block title %}{{ guild.name }} · Parish Hub{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'guilds:list' %}">{% icon "chevron-left" 16 %}Guilds</a>
+<div class="page-head"><div><h1>{{ guild.name }}</h1><p>{{ guild.description|default:guild.get_age_group_display }}</p></div>
+  <div class="actions">
+    {% if user|can:"guilds.edit" %}{% url 'guilds:edit' guild.pk as edit %}<a class="btn btn-secondary" href="{{ edit }}" hx-get="{{ edit }}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</a>{% endif %}
+    {% if user|can:"guilds.create" %}{% url 'guilds:member_add' guild.pk as add %}<a class="btn btn-primary" href="{{ add }}" hx-get="{{ add }}" hx-target="#modal-root">{% icon "user-plus" 16 %}Add member</a>{% endif %}
+  </div></div>
+<div class="stats">
+  <div class="card stat"><div class="l">Members</div><div class="v">{{ memberships|length }}</div></div>
+  <div class="card stat"><div class="l">Age group</div><div class="v small">{{ guild.get_age_group_display }}</div></div>
+  <div class="card stat"><div class="l">Chairperson</div><div class="v small">{{ chair|default:"Not set" }}</div></div>
+  <div class="card stat"><div class="l">Meets</div><div class="v small">{{ guild.meeting_day|default:"Not set" }}</div></div>
+</div>
+{% if guild.age_group == "youth" and guild.advisors.all %}<p class="hint">Advisors: {% for a in guild.advisors.all %}{{ a.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<h2 class="group">Leadership</h2>
+<div class="card rows">
+{% if term %}
+<div class="row"><span class="grow"><b>Current term</b><span class="hint">{{ term.term_start|date:"j M Y" }} to {{ term.term_end|date:"j M Y" }}</span></span><span class="badge badge-green">Active</span></div>
+{% for o in officers %}
+<div class="row"><span class="avatar">{{ o.congregant.initials }}</span><span class="grow"><b>{{ o.congregant.full_name }}</b><span class="hint">{{ o.get_position_display }}{% if o.congregant.phone %}, {{ o.congregant.phone }}{% endif %}</span></span>
+{% if user|can:"guilds.edit" %}<form method="post" action="{% url 'guilds:officer_remove' guild.pk o.pk %}" onsubmit="return confirm('Remove this officer?')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove {{ o.congregant.full_name }}">{% icon "x" 16 %}</button></form>{% endif %}</div>
+{% empty %}<div class="empty"><b>No officers yet</b>Add members first, then appoint them.</div>{% endfor %}
+{% else %}<div class="empty"><b>No leadership term</b>Start a term to appoint officers.</div>{% endif %}
+</div>
+{% if user|can:"guilds.edit" %}<div class="actions guild-actions">
+{% if term %}{% url 'guilds:officer_add' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "user-plus" 16 %}Add officer</a>
+<form method="post" action="{% url 'guilds:term_complete' guild.pk %}" onsubmit="return confirm('Mark this term completed?')">{% csrf_token %}<button class="btn btn-ghost" type="submit">Complete term</button></form>
+{% else %}{% url 'guilds:term_create' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "plus" 16 %}Start term</a>{% endif %}
+</div>{% endif %}
+{% for t in past_terms %}<p class="hint">{{ t.term_start|date:"Y" }} to {{ t.completed_on|date:"Y" }}: {% for o in t.officers.all %}{{ o.congregant.full_name }} ({{ o.get_position_display }}){% if not forloop.last %}, {% endif %}{% empty %}no officers{% endfor %}</p>{% endfor %}
+
+{% if show_finance %}
+<h2 class="group">Finances</h2>
+<div class="stats">
+  <div class="card stat"><div class="l">Balance</div><div class="v small">{{ balance|floatformat:2 }}</div></div>
+  <div class="card stat"><div class="l">Income</div><div class="v small">{{ money.income|default:0|floatformat:2 }}</div></div>
+  <div class="card stat"><div class="l">Expenses</div><div class="v small">{{ money.expense|default:0|floatformat:2 }}</div></div>
+</div>
+<div class="card rows">
+{% for a in accounts %}<div class="row"><span class="grow"><b>{{ a.name }}</b><span class="hint">{{ a.get_account_type_display }} account</span></span><b>{{ a.balance_at|floatformat:2 }}</b></div>
+{% empty %}<div class="empty"><b>No guild account yet</b>Add a cash or bank account to start recording money.</div>{% endfor %}
+{% for t in transactions %}<div class="row"><span class="grow"><b>{{ t.description }}</b><span class="hint">{{ t.date|date:"j M Y" }}, {{ t.account.name }}</span></span><span class="badge {% if t.kind == 'income' %}badge-green{% else %}badge-red{% endif %}">{% if t.kind == 'income' %}+{% else %}-{% endif %}{{ t.amount }}</span>{% if user|can:"finance.edit" %}<form method="post" action="{% url 'guilds:money_void' guild.pk t.pk %}" onsubmit="return confirm('Void this transaction? A transfer is reversed on both sides.')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Void {{ t.description }}">{% icon "x" 16 %}</button></form>{% endif %}</div>{% endfor %}
+</div>
+{% if user|can:"finance.create" %}<div class="actions guild-actions">
+{% if accounts %}{% url 'guilds:money_add' guild.pk as u %}<a class="btn btn-primary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "plus" 16 %}Record money</a>{% endif %}
+{% if accounts %}{% url 'guilds:transfer_to_parish' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "arrow-right" 16 %}Transfer to parish</a>{% endif %}
+{% url 'guilds:account_add' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "wallet" 16 %}Add account</a>
+</div>{% endif %}
+{% endif %}
+
+<h2 class="group">Members</h2>
+<div class="card rows">
+{% for item in memberships %}
+<div class="row">
+  <span class="avatar">{{ item.congregant.initials }}</span>
+  <span class="grow"><b>{{ item.congregant.full_name }}</b><span class="hint">Joined {{ item.joined_on|date:"j M Y" }}{% if item.congregant.phone %}, {{ item.congregant.phone }}{% endif %}</span></span>
+  {% if user|can:"guilds.edit" %}
+  {% url 'guilds:transfer' item.pk as move %}<a class="btn btn-ghost btn-icon" href="{{ move }}" hx-get="{{ move }}" hx-target="#modal-root" aria-label="Transfer {{ item.congregant.full_name }}" title="Transfer">{% icon "arrow-right" 16 %}</a>
+  <form method="post" action="{% url 'guilds:leave' item.pk %}" onsubmit="return confirm('End this guild membership?')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="End membership of {{ item.congregant.full_name }}" title="End membership">{% icon "x" 16 %}</button></form>
+  {% endif %}
+</div>
+{% empty %}<div class="empty"><b>No members yet</b>Add the first member of this guild.</div>
+{% endfor %}
+</div>
+{% if history %}
+<h2 class="group">Past members</h2>
+<div class="card rows">
+{% for item in history %}<div class="row"><span class="grow"><b>{{ item.congregant.full_name }}</b><span class="hint">{{ item.joined_on|date:"j M Y" }} to {{ item.ended_on|date:"j M Y" }}</span></span><span class="badge">{{ item.get_status_display }}</span></div>{% endfor %}
+</div>
+{% endif %}
 {% endblock %}

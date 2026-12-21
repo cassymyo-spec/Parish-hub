@@ -9,7 +9,7 @@ from core.models import Deanery, Diocese, EmailSettings, Outstation, Parish
 from finance.models import FinanceAccount, FinanceCategory, FinanceTransaction
 from guilds.models import Guild, GuildMembership
 from people.models import Congregant, Family, Section
-from sacraments.models import Baptism, Confirmation, Marriage
+from sacraments.models import Baptism, Confirmation, Marriage, FirstCommunion, Ordination
 
 
 def uuid_routes(patterns=None, namespace=""):
@@ -51,6 +51,8 @@ class IsolationTests(TestCase):
             "section": Section.objects.create(parish=b, name="B section"),
             "baptism": Baptism.objects.create(**rite),
             "confirmation": Confirmation.objects.create(**rite),
+            "communion": FirstCommunion.objects.create(**rite),
+            "ordination": Ordination.objects.create(**rite, order="deacon"),
             "marriage": Marriage.objects.create(
                 parish=b, groom_name="G", bride_name="H", date=date(2026, 1, 1), place="B", minister="B"
             ),
@@ -63,10 +65,14 @@ class IsolationTests(TestCase):
 
     def urls(self):
         for ns, name, args in uuid_routes():
-            if "membership_pk" in args:
+            if "transaction_pk" in args:
+                yield reverse(f"{ns}:{name}", args=[self.objects["guild"].pk, self.objects["transaction"].pk])
+            elif "officer_pk" in args:
+                yield reverse(f"{ns}:{name}", args=[self.objects["guild"].pk, self.objects["membership"].pk])
+            elif "membership_pk" in args:
                 yield reverse(f"{ns}:{name}", args=[self.objects["membership"].pk])
             elif "kind" in args:
-                for kind in ("baptism", "confirmation", "marriage"):
+                for kind in ("baptism", "communion", "confirmation", "marriage", "ordination"):
                     yield reverse(f"{ns}:{name}", args=[kind, self.objects[kind].pk])
             else:
                 key = name.split("_")[0]

@@ -4,7 +4,6 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <span class="eyebrow">{{ announcement.get_category_display }}</span>
     <h1>{{ announcement.title }}</h1>
     <p class="muted">{{ announcement.scope_object }} · {{ announcement.created_at|date:"d M Y H:i" }}</p>
   </div>
@@ -14,7 +13,7 @@
   <section class="card">
     <div class="card-body">
       <div class="meta-row">
-        <span class="status-pill">{{ announcement.get_status_display }}</span>
+        <span class="badge">{{ announcement.get_status_display }}</span>
         {% if announcement.send_email %}<span class="muted">{% icon "mail" 14 %} Email delivery enabled</span>{% endif %}
       </div>
       <div class="prose">{{ announcement.body|linebreaks }}</div>
@@ -31,7 +30,7 @@
       {% if can_manage %}
       <div class="stack-actions">
         {% if announcement.status == "draft" or announcement.status == "scheduled" %}
-        <a class="btn btn-secondary" href="{% url 'communications:edit' announcement.pk %}">{% icon "pencil" 16 %}Edit</a>
+        <a class="btn btn-secondary" href="{% url 'communications:edit' announcement.pk %}" hx-get="{% url 'communications:edit' announcement.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</a>
         <form method="post" action="{% url 'communications:publish' announcement.pk %}">
           {% csrf_token %}
           <button class="btn btn-primary" type="submit">{% icon "send" 16 %}Publish now</button>

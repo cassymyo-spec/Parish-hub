@@ -1,3 +1,4 @@
+from core.modal import modal_form
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -37,6 +38,7 @@ def committee_list(request):
 
 @login_required
 @require("governance.create")
+@modal_form
 def committee_create(request):
     form = LeadershipCommitteeForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
@@ -76,6 +78,7 @@ def _can_manage_committee(user, committee):
 
 @login_required
 @require("governance.edit")
+@modal_form
 def committee_edit(request, pk):
     committee = get_object_or_404(LeadershipCommittee.objects.filter(committee_scope_filter(request.user)), pk=pk)
     if not _can_manage_committee(request.user, committee):
@@ -111,6 +114,7 @@ def committee_complete(request, pk):
 
 @login_required
 @require("governance.create")
+@modal_form
 def appointment_create(request, pk):
     committee = get_object_or_404(LeadershipCommittee.objects.filter(committee_scope_filter(request.user)), pk=pk)
     if not _can_manage_committee(request.user, committee):
@@ -135,7 +139,7 @@ def appointment_create(request, pk):
             record(request.user, "created", "Leadership appointment", f"{appointment.congregant} — {appointment.get_position_display()}", parish=log_parish)
             messages.success(request, "Leadership appointment added.")
             return redirect("governance:list")
-    return render(request, "governance/appointment_form.html", {"form": form, "committee": committee})
+    return render(request, "governance/appointment_form.html", {"form": form, "committee": committee, "title": "Add appointment", "subtitle": committee.name, "submit_label": "Save appointment"})
 
 
 @login_required

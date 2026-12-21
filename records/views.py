@@ -1,3 +1,4 @@
+from core.modal import modal_form
 import mimetypes
 from pathlib import Path
 
@@ -71,6 +72,7 @@ def document_list(request):
 
 @login_required
 @require("records.create")
+@modal_form
 def document_create(request):
     form = DocumentForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():

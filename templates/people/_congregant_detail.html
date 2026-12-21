@@ -39,6 +39,21 @@
   <section class="profile-section"><div class="profile-section-head"><div><h3>Sacraments</h3><p>Recorded sacramental milestones.</p></div></div>
   <div class="sacr-list">
     <div class="sacr">
+      <span class="ic">{% icon "book-open" 16 %}</span>
+      <div><b>First communion</b><small>{% if communion %}{{ communion.date|date:"j M Y" }} · {{ communion.place }}{% elif baptism %}Not recorded{% else %}Baptism needed first{% endif %}</small></div>
+      <div class="acts">
+        {% if communion %}{% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'communion' communion.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}
+        {% elif baptism and user|can:"sacraments.create" %}<button class="btn btn-secondary btn-sm" hx-get="{% url 'sacraments:communion_create' %}?congregant={{ obj.pk }}" hx-target="#modal-root">{% icon "plus" 14 %}Record</button>{% endif %}
+      </div>
+    </div>
+    {% for o in ordinations %}
+    <div class="sacr">
+      <span class="ic">{% icon "church" 16 %}</span>
+      <div><b>Ordained {{ o.get_order_display|lower }}</b><small>{{ o.date|date:"j M Y" }} · {{ o.place }}</small></div>
+      <div class="acts">{% if user|can:"certificates.view" %}<a class="btn btn-secondary btn-sm" href="{% url 'sacraments:certificate' 'ordination' o.pk %}" target="_blank" rel="noopener">{% icon "printer" 14 %}Certificate</a>{% endif %}</div>
+    </div>
+    {% endfor %}
+    <div class="sacr">
       <span class="ic">{% icon "droplet" 16 %}</span>
       <div><b>Baptism</b><small>{% if baptism %}{{ baptism.date|date:"j M Y" }} · {{ baptism.place }}{% else %}Not recorded{% endif %}</small></div>
       <div class="acts">

@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q, Sum
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -69,6 +69,7 @@ class FinanceAccount(SyncModel):
     ACCOUNT_TYPES = [("cash", "Cash"), ("bank", "Bank")]
     parish = models.ForeignKey(Parish, on_delete=models.CASCADE, related_name="finance_accounts")
     name = models.CharField(max_length=100)
+    guild = models.ForeignKey("guilds.Guild", null=True, blank=True, on_delete=models.PROTECT, related_name="accounts")
     account_type = models.CharField(max_length=8, choices=ACCOUNT_TYPES, default="cash")
     opening_balance = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     opening_date = models.DateField(default=timezone.localdate)
@@ -107,12 +108,23 @@ class FinanceTransaction(SyncModel):
     congregant = models.ForeignKey("people.Congregant", null=True, blank=True, on_delete=models.PROTECT, related_name="finance_transactions")
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=8, choices=STATUS, default="posted", db_index=True)
+    transfer_ref = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_entries")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_updates")
 
     class Meta:
         ordering = ["-date", "-created_at"]
         indexes = [models.Index(fields=["parish", "date", "kind"]), models.Index(fields=["parish", "status", "date"])]
+
+    def void(self, user):
+        """Voiding one side of a transfer voids both, so money is never lost or doubled."""
+        legs = [self]
+        if self.transfer_ref:
+            legs = list(FinanceTransaction.objects.filter(parish_id=self.parish_id, transfer_ref=self.transfer_ref))
+        with transaction.atomic():
+            for leg in legs:
+                leg.status, leg.updated_by = "void", user
+                leg.save()
 
     def clean(self):
         errors = {}

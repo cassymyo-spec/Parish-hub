@@ -1,0 +1,7 @@
+{% extends "sacraments/certificate_base.html" %}
+{% block doc %}Certificate of First Communion{% endblock %}
+{% block heading %}Certificate of First Communion{% endblock %}
+{% block body %}
+<div class="name">{{ obj.congregant.full_name }}</div>
+<p class="text">received First Holy Communion on <b>{{ obj.date|date:"j F Y" }}</b> at <b>{{ obj.place }}</b> by <b>{{ obj.minister }}</b>.</p>
+{% endblock %}

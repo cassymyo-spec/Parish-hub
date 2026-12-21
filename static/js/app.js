@@ -916,3 +916,15 @@
     if (port && Object.keys(defaults).some(function (k) { return defaults[k] === port.value; })) port.value = defaults[sel.value];
   });
 })();
+
+/* Guild advisors only apply to youth guilds */
+(function () {
+  function sync() {
+    var age = document.querySelector("#modal-root #id_age_group, main #id_age_group");
+    var input = age && age.form.querySelector("[name=advisors]");
+    if (input) input.closest("[data-picker]").hidden = age.value !== "youth";
+  }
+  document.addEventListener("change", function (e) { if (e.target.id === "id_age_group") sync(); });
+  document.addEventListener("htmx:afterSwap", sync);
+  sync();
+})();

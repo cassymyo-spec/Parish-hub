@@ -49,6 +49,6 @@ def shell(request):
         items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "landmark", "active": current == "core:diocese"})
     if user.is_superuser:
         items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "layers", "active": current.startswith(("core:parish_", "core:parishes", "core:deanery", "core:overseer"))})
-        items.insert(0, {"url": reverse("core:start"), "label": "Start", "icon": "home", "active": current == "core:start"})
+        items.insert(0, {"url": reverse("core:start"), "label": "Control centre", "icon": "home", "active": current == "core:start"})
     flash = [{"message": str(m.message), "type": m.level_tag or "info"} for m in get_messages(request)]
     return {"nav_items": items, "current_parish": current_parish(user), "flash": flash}

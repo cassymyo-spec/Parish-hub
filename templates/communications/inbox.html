@@ -5,40 +5,18 @@
 <div class="page-head">
   <div>
     <span class="eyebrow">NOTIFICATIONS</span>
-    <h1>{% icon "inbox" 22 %} My inbox</h1>
+    <h1>My inbox</h1>
     <p class="muted">{{ unread_count }} unread notification{{ unread_count|pluralize }}.</p>
   </div>
   <a class="btn btn-secondary" href="{% url 'communications:list' %}">{% icon "file-text" 16 %}Announcements</a>
 </div>
-<div class="stack">
+<div class="card rows">
 {% for n in notifications %}
-<article class="card">
-  <div class="card-body">
-    <div class="meta-row">
-      <span class="status-pill">{{ n.announcement.get_category_display }}</span>
-      <span class="muted">{{ n.delivered_at|date:"d M Y H:i" }}</span>
-      {% if not n.read_at %}<span class="status-pill">Unread</span>{% endif %}
-    </div>
-    <h3>{{ n.announcement.title }}</h3>
-    <p>{{ n.announcement.body|truncatewords:35 }}</p>
-    <div class="stack-actions">
-      <a class="btn btn-secondary" href="{% url 'communications:detail' n.announcement.pk %}">{% icon "arrow-right" 16 %}Open announcement</a>
-      {% if not n.read_at %}
-      <form method="post" action="{% url 'communications:read' n.pk %}">
-        {% csrf_token %}
-        <button class="btn btn-ghost" type="submit">{% icon "check" 16 %}Mark as read</button>
-      </form>
-      {% endif %}
-    </div>
-  </div>
-</article>
-{% empty %}
-<div class="card">
-  <div class="card-body empty-state">
-    <h3>Your inbox is clear</h3>
-    <p>New official announcements will appear here.</p>
-  </div>
+<div class="row">
+  <a class="grow" href="{% url 'communications:detail' n.announcement.pk %}"><b>{{ n.announcement.title }}</b><span class="hint">{{ n.announcement.body|truncatewords:14 }}</span><span class="hint">{{ n.delivered_at|date:"j M Y, H:i" }}</span></a>
+  {% if not n.read_at %}<form method="post" action="{% url 'communications:read' n.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Mark as read" title="Mark as read">{% icon "check" 16 %}</button></form><span class="badge badge-blue">New</span>{% endif %}
 </div>
+{% empty %}<div class="empty"><b>Your inbox is clear</b>New announcements will appear here.</div>
 {% endfor %}
 </div>
 {% endblock %}

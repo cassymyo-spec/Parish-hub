@@ -35,17 +35,17 @@
 <section class="card pad" style="margin-top:16px">
   <h2>File versions</h2>
   <div class="table-wrap">
-    <table>
+    <table class="stacked">
       <thead><tr><th>Version</th><th>File</th><th>Change summary</th><th>Uploaded by</th><th>Date</th><th></th></tr></thead>
       <tbody>
       {% for version in document.versions.all %}
         <tr>
-          <td>v{{ version.version_number }}</td>
-          <td>{{ version.original_filename }}<p class="hint">{{ version.file_size|filesizeformat }}</p></td>
-          <td>{{ version.change_summary|default:"—" }}</td>
-          <td>{{ version.uploaded_by|default:"—" }}</td>
-          <td>{{ version.created_at|date:"j M Y H:i" }}</td>
-          <td><a class="btn btn-secondary btn-sm" href="{% url 'records:version_download' version.pk %}">{% icon "download" 14 %}Download</a></td>
+          <td data-label="Version">v{{ version.version_number }}</td>
+          <td data-label="File">{{ version.original_filename }}<p class="hint">{{ version.file_size|filesizeformat }}</p></td>
+          <td data-label="Change summary">{{ version.change_summary|default:"—" }}</td>
+          <td data-label="Uploaded by">{{ version.uploaded_by|default:"—" }}</td>
+          <td data-label="Date">{{ version.created_at|date:"j M Y H:i" }}</td>
+          <td data-label=""><a class="btn btn-secondary btn-sm" href="{% url 'records:version_download' version.pk %}">{% icon "download" 14 %}Download</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="hint">No file has been uploaded yet.</td></tr>
@@ -58,13 +58,7 @@
 <section class="card pad" style="margin-top:16px">
   <h2>Upload a new version</h2>
   <p class="hint">Allowed: PDF, Word, Excel, PowerPoint and common image formats. Maximum file size: 20 MB. Previous versions are retained.</p>
-  <form method="post" enctype="multipart/form-data" action="{% url 'records:version_upload' document.pk %}" class="form-grid">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=version_form %}
-    <div class="form-actions">
-      <button class="btn btn-primary" type="submit">{% icon "upload" 16 %}Upload version</button>
-    </div>
-  </form>
+  {% url 'records:version_upload' document.pk as action %}{% include "partials/inline_form.html" with form=version_form label="Upload version" %}
 </section>
 {% endif %}
 {% endblock %}

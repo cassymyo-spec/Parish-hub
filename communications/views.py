@@ -1,3 +1,4 @@
+from core.modal import modal_form
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
@@ -100,6 +101,7 @@ def announcement_list(request):
 
 @login_required
 @require("communications.create")
+@modal_form
 def announcement_create(request):
     form = AnnouncementForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
@@ -124,6 +126,7 @@ def announcement_detail(request, pk):
 
 @login_required
 @require("communications.edit")
+@modal_form
 def announcement_edit(request, pk):
     item = _announcement(request, pk)
     if not can_manage_announcement(request.user, item) or item.status in (Announcement.PUBLISHED, Announcement.ARCHIVED): return forbidden(request)

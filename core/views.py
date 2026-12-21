@@ -325,7 +325,7 @@ def diocese(request):
         can_finance = "finance.view" in codes
         money = {"income": None, "expense": None}
         if can_finance:
-            money = FinanceTransaction.objects.filter(parish=parish, status="posted", date__year=year).aggregate(
+            money = FinanceTransaction.objects.filter(parish=parish, account__guild__isnull=True, status="posted", date__year=year).aggregate(
                 income=Sum("amount", filter=Q(kind="income")), expense=Sum("amount", filter=Q(kind="expense"))
             )
         rows.append({
@@ -377,7 +377,14 @@ def modal(request, form, title, button, done=None):
 
 @superuser_only
 def start(request):
-    return render(request, "platform/start.html", {"parishes": parish_cards().filter(is_active=True)})
+    parishes = list(parish_cards().filter(is_active=True).order_by("name"))
+    totals = {
+        "parishes": len(parishes),
+        "congregants": sum(p.people_total for p in parishes),
+        "outstations": sum(p.station_total for p in parishes),
+        "members": sum(p.member_total for p in parishes),
+    }
+    return render(request, "platform/start.html", {"parishes": parishes, "totals": totals, "today": timezone.localdate()})
 
 
 @superuser_only

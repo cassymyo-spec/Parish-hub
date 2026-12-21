@@ -18,7 +18,7 @@
   {% if meeting.description %}<p>{{ meeting.description|linebreaksbr }}</p>{% endif %}
   {% if can_manage and meeting.status == "scheduled" %}
   <div class="actions-row">
-    <a class="btn btn-secondary" href="{% url 'meetings:edit' meeting.pk %}">{% icon "pencil" 16 %}Edit meeting</a>
+    <a class="btn btn-secondary" href="{% url 'meetings:edit' meeting.pk %}" hx-get="{% url 'meetings:edit' meeting.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit meeting</a>
     <form method="post" action="{% url 'meetings:status' meeting.pk 'completed' %}">
       {% csrf_token %}
       <button class="btn btn-secondary" type="submit">{% icon "check-circle" 16 %}Mark completed</button>
@@ -46,21 +46,17 @@
     {% endfor %}
   </ol>
   {% if can_manage %}
-  <form method="post" action="{% url 'meetings:agenda_add' meeting.pk %}" class="inline-form">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=agenda_form %}
-    <button class="btn btn-secondary" type="submit">{% icon "plus" 16 %}Add agenda item</button>
-  </form>
+  {% url 'meetings:agenda_add' meeting.pk as action %}{% include "partials/inline_form.html" with form=agenda_form label="Add agenda item" %}
   {% endif %}
 </section>
 <section class="card pad">
   <h2>Attendance</h2>
   <div class="table-wrap">
-    <table>
+    <table class="stacked">
       <thead><tr><th>Person</th><th>Parish</th><th>Attendance</th><th>Notes</th></tr></thead>
       <tbody>
       {% for item in meeting.attendance.all %}
-        <tr><td>{{ item.congregant.full_name }}</td><td>{{ item.congregant.parish.name }}</td><td>{{ item.get_status_display }}</td><td>{{ item.notes|default:"—" }}</td></tr>
+        <tr><td data-label="Person">{{ item.congregant.full_name }}</td><td data-label="Parish">{{ item.congregant.parish.name }}</td><td data-label="Attendance">{{ item.get_status_display }}</td><td data-label="Notes">{{ item.notes|default:"—" }}</td></tr>
       {% empty %}
         <tr><td colspan="4" class="hint">No attendance recorded.</td></tr>
       {% endfor %}
@@ -68,11 +64,7 @@
     </table>
   </div>
   {% if can_manage %}
-  <form method="post" action="{% url 'meetings:attendance_add' meeting.pk %}" class="inline-form">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=attendance_form %}
-    <button class="btn btn-secondary" type="submit">{% icon "user-check" 16 %}Record attendance</button>
-  </form>
+  {% url 'meetings:attendance_add' meeting.pk as action %}{% include "partials/inline_form.html" with form=attendance_form label="Record attendance" %}
   {% endif %}
 </section>
 <section class="card pad">
@@ -95,11 +87,7 @@
   <p class="hint">Minutes have not yet been entered.</p>
   {% endif %}
   {% if can_manage %}
-  <form method="post" action="{% url 'meetings:minutes_save' meeting.pk %}" class="inline-form">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=minutes_form %}
-    <button class="btn btn-secondary" type="submit">{% icon "save" 16 %}Save minutes</button>
-  </form>
+  {% url 'meetings:minutes_save' meeting.pk as action %}{% include "partials/inline_form.html" with form=minutes_form label="Save minutes" %}
   {% endif %}
 </section>
 <section class="card pad">
@@ -117,26 +105,22 @@
   <p class="hint">No resolutions recorded.</p>
   {% endfor %}
   {% if can_manage %}
-  <form method="post" action="{% url 'meetings:resolution_add' meeting.pk %}" class="inline-form">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=resolution_form %}
-    <button class="btn btn-secondary" type="submit">{% icon "check" 16 %}Record resolution</button>
-  </form>
+  {% url 'meetings:resolution_add' meeting.pk as action %}{% include "partials/inline_form.html" with form=resolution_form label="Record resolution" %}
   {% endif %}
 </section>
 <section class="card pad">
   <h2>Action items</h2>
   <div class="table-wrap">
-    <table>
+    <table class="stacked">
       <thead><tr><th>Action</th><th>Responsible person</th><th>Due date</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for action in meeting.action_items.all %}
         <tr>
-          <td>{{ action.title }}{% if action.description %}<p class="hint">{{ action.description }}</p>{% endif %}</td>
-          <td>{{ action.assignee.full_name|default:"Unassigned" }}</td>
-          <td>{{ action.due_date|date:"j M Y"|default:"—" }}</td>
-          <td>{{ action.get_status_display }}</td>
-          <td>
+          <td data-label="Action">{{ action.title }}{% if action.description %}<p class="hint">{{ action.description }}</p>{% endif %}</td>
+          <td data-label="Responsible person">{{ action.assignee.full_name|default:"Unassigned" }}</td>
+          <td data-label="Due date">{{ action.due_date|date:"j M Y"|default:"—" }}</td>
+          <td data-label="Status">{{ action.get_status_display }}</td>
+          <td data-label="">
             {% if can_manage and action.status != "completed" %}
             <form method="post" action="{% url 'meetings:action_status' action.pk 'completed' %}">
               {% csrf_token %}
@@ -152,11 +136,7 @@
     </table>
   </div>
   {% if can_manage %}
-  <form method="post" action="{% url 'meetings:action_add' meeting.pk %}" class="inline-form">
-    {% csrf_token %}
-    {% include "partials/form_fields.html" with form=action_form %}
-    <button class="btn btn-secondary" type="submit">{% icon "plus" 16 %}Add action item</button>
-  </form>
+  {% url 'meetings:action_add' meeting.pk as action %}{% include "partials/inline_form.html" with form=action_form label="Add action item" %}
   {% endif %}
 </section>
 </div>

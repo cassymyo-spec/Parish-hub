@@ -7,53 +7,21 @@
     <h1>Documents and Records</h1>
     <p>Official policies, circulars, correspondence, reports and approved records.</p>
   </div>
-  {% if can_create %}<a class="btn btn-primary" href="{% url 'records:create' %}">{% icon "plus" 16 %}Add document</a>{% endif %}
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'records:create' %}" hx-get="{% url 'records:create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add document</a>{% endif %}
 </div>
-<section class="card pad">
-  <form method="get" class="filter-grid">
-    <div class="form-field">
-      <label for="q">Search</label>
-      <input id="q" name="q" value="{{ query }}" placeholder="Title, reference or description">
-    </div>
-    <div class="form-field">
-      <label for="category">Category</label>
-      <select id="category" name="category">
-        <option value="">All categories</option>
-        {% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="form-field">
-      <label for="status">Status</label>
-      <select id="status" name="status">
-        <option value="">All statuses</option>
-        {% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-    </div>
-    <button class="btn btn-secondary" type="submit">{% icon "search" 16 %}Filter records</button>
-  </form>
-</section>
-<div class="stack" style="margin-top:16px">
+<form method="get" class="card filters">
+  <div class="search">{% icon "search" 16 %}<input class="input" type="search" name="q" value="{{ query }}" placeholder="Title, reference or description" aria-label="Search documents"></div>
+  <select class="select" name="category" aria-label="Category"><option value="">All categories</option>{% for value,label in categories %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select class="select" name="status" aria-label="Status"><option value="">All statuses</option>{% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn btn-secondary" type="submit">Filter</button>
+</form>
+<div class="card rows">
 {% for document in documents %}
-<section class="card pad">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-    <div>
-      <h2 style="margin:0"><a href="{% url 'records:detail' document.pk %}">{{ document.title }}</a></h2>
-      <p class="hint">{{ document.get_category_display }} · {{ document.get_scope_type_display }} · {{ document.scope_label }}</p>
-      {% if document.reference_number %}<p class="hint">Reference: {{ document.reference_number }}</p>{% endif %}
-    </div>
-    <span class="badge">{{ document.get_status_display }}</span>
-  </div>
-  <p>{{ document.description|truncatechars:220 }}</p>
-  <p class="hint">Updated {{ document.updated_at|date:"j M Y" }} · {{ document.versions.count }} file version{{ document.versions.count|pluralize }}</p>
-  <div class="actions-row">
-    <a class="btn btn-secondary" href="{% url 'records:detail' document.pk %}">{% icon "folder-open" 16 %}Open record</a>
-  </div>
-</section>
-{% empty %}
-<div class="card pad empty-state">
-  <h3>No documents found</h3>
-  <p>Add the first official document or adjust your filters.</p>
-</div>
+<a class="row" href="{% url 'records:detail' document.pk %}">
+  <span class="grow"><b>{{ document.title }}</b><span class="hint">{{ document.get_category_display }}{% if document.reference_number %}, {{ document.reference_number }}{% endif %}</span><span class="hint">{{ document.scope_label }}, updated {{ document.updated_at|date:"j M Y" }}</span></span>
+  <span class="badge">{{ document.get_status_display }}</span>
+</a>
+{% empty %}<div class="empty"><b>No documents found</b>Add a document or change your filters.</div>
 {% endfor %}
 </div>
 {% endblock %}

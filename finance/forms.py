@@ -57,7 +57,7 @@ class FinanceTransactionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.parish = parish
         if parish:
-            self.fields["account"].queryset = parish.finance_accounts.filter(is_active=True)
+            self.fields["account"].queryset = parish.finance_accounts.filter(is_active=True, guild__isnull=True)
             categories = parish.finance_categories.filter(is_active=True)
             self.fields["category"].queryset = categories
             self.fields["category"].widget.congregant_ids = frozenset(

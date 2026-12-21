@@ -129,3 +129,40 @@ class Marriage(SyncModel, Certified):
 
     def __str__(self):
         return f"Marriage of {self.groom_name} and {self.bride_name}"
+
+
+class FirstCommunion(SyncModel, Certified):
+    PREFIX = "COM"
+    parish = models.ForeignKey(Parish, on_delete=models.CASCADE, related_name="first_communions")
+    congregant = models.OneToOneField(Congregant, on_delete=models.PROTECT, related_name="first_communion")
+    date = models.DateField()
+    place = models.CharField("Place of first communion", max_length=160)
+    minister = models.CharField("Administered by", max_length=120)
+    register_no = models.CharField("Register / entry no.", max_length=40, blank=True)
+    notes = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"First communion of {self.congregant.full_name}"
+
+
+class Ordination(SyncModel, Certified):
+    PREFIX = "ORD"
+    ORDERS = [("deacon", "Deacon"), ("priest", "Priest"), ("bishop", "Bishop")]
+    parish = models.ForeignKey(Parish, on_delete=models.CASCADE, related_name="ordinations")
+    congregant = models.ForeignKey(Congregant, on_delete=models.PROTECT, related_name="ordinations")
+    order = models.CharField("Ordained as", max_length=10, choices=ORDERS)
+    date = models.DateField()
+    place = models.CharField("Place of ordination", max_length=160)
+    minister = models.CharField("Ordained by", max_length=120)
+    register_no = models.CharField("Register / entry no.", max_length=40, blank=True)
+    notes = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+        constraints = [models.UniqueConstraint(fields=["congregant", "order"], name="one_ordination_per_order")]
+
+    def __str__(self):
+        return f"Ordination of {self.congregant.full_name} as {self.get_order_display().lower()}"

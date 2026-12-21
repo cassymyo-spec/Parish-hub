@@ -7,28 +7,15 @@
     <h1>Meetings</h1>
     <p>Plan meetings, record attendance, preserve minutes and follow up resolutions.</p>
   </div>
-  {% if can_create %}<a class="btn btn-primary" href="{% url 'meetings:create' %}">{% icon "plus" 16 %}Schedule meeting</a>{% endif %}
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'meetings:create' %}" hx-get="{% url 'meetings:create' %}" hx-target="#modal-root">{% icon "plus" 16 %}Schedule meeting</a>{% endif %}
 </div>
-<div class="stack">
+<div class="card rows">
 {% for meeting in meetings %}
-<section class="card pad">
-  <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
-    <div>
-      <h2 style="margin:0"><a href="{% url 'meetings:detail' meeting.pk %}">{{ meeting.title }}</a></h2>
-      <p class="hint">{{ meeting.get_scope_type_display }} · {{ meeting.scope_label }}{% if meeting.meeting_type %} · {{ meeting.meeting_type }}{% endif %}</p>
-    </div>
-    <span class="badge">{{ meeting.get_status_display }}</span>
-  </div>
-  <p class="hint">{% icon "calendar-days" 14 %} {{ meeting.starts_at|date:"D, j M Y · H:i" }}{% if meeting.ends_at %} – {{ meeting.ends_at|date:"H:i" }}{% endif %}{% if meeting.venue %} · {{ meeting.venue }}{% endif %}</p>
-  <div class="actions-row">
-    <a class="btn btn-secondary" href="{% url 'meetings:detail' meeting.pk %}">{% icon "arrow-right" 16 %}Open meeting</a>
-  </div>
-</section>
-{% empty %}
-<div class="card pad empty-state">
-  <h3>No meetings scheduled</h3>
-  <p>Schedule the first meeting to start recording agendas, attendance and decisions.</p>
-</div>
+<a class="row" href="{% url 'meetings:detail' meeting.pk %}">
+  <span class="grow"><b>{{ meeting.title }}</b><span class="hint">{{ meeting.starts_at|date:"D, j M Y, H:i" }}{% if meeting.venue %}, {{ meeting.venue }}{% endif %}</span><span class="hint">{{ meeting.scope_label }}</span></span>
+  <span class="badge">{{ meeting.get_status_display }}</span>
+</a>
+{% empty %}<div class="empty"><b>No meetings scheduled</b>Schedule the first meeting to record agendas and decisions.</div>
 {% endfor %}
 </div>
 {% endblock %}

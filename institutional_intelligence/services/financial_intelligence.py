@@ -19,11 +19,13 @@ def _balance_at(parish_ids, as_of):
     if as_of is None:
         return ZERO
     accounts = FinanceAccount.objects.filter(
+        guild__isnull=True,
         parish_id__in=parish_ids,
         opening_date__lte=as_of,
     )
     opening = accounts.aggregate(total=Sum("opening_balance"))["total"] or ZERO
     movements = FinanceTransaction.objects.filter(
+        account__guild__isnull=True,
         parish_id__in=parish_ids,
         status="posted",
         date__lte=as_of,
@@ -39,11 +41,13 @@ def _balance_at(parish_ids, as_of):
 def _balance_before(parish_ids, day):
     """Opening balance carried into ``day``: accounts open by then, movements before it."""
     accounts = FinanceAccount.objects.filter(
+        guild__isnull=True,
         parish_id__in=parish_ids,
         opening_date__lte=day,
     )
     opening = accounts.aggregate(total=Sum("opening_balance"))["total"] or ZERO
     movements = FinanceTransaction.objects.filter(
+        account__guild__isnull=True,
         parish_id__in=parish_ids,
         status="posted",
         date__lt=day,
@@ -65,6 +69,7 @@ def build_financial_intelligence(parishes, start, end):
     """
     parish_ids = parishes.values("pk")
     transactions = FinanceTransaction.objects.filter(
+        account__guild__isnull=True,
         parish_id__in=parish_ids,
         status="posted",
         date__range=(start, end),
@@ -122,15 +127,15 @@ def build_financial_intelligence(parishes, start, end):
     parish_rows = list(parishes.annotate(
         income=Coalesce(Sum(
             "finance_transactions__amount",
-            filter=Q(finance_transactions__status="posted", finance_transactions__kind="income", finance_transactions__date__range=(start, end)),
+            filter=Q(finance_transactions__account__guild__isnull=True, finance_transactions__status="posted", finance_transactions__kind="income", finance_transactions__date__range=(start, end)),
         ), Value(ZERO), output_field=MONEY),
         expenditure=Coalesce(Sum(
             "finance_transactions__amount",
-            filter=Q(finance_transactions__status="posted", finance_transactions__kind="expense", finance_transactions__date__range=(start, end)),
+            filter=Q(finance_transactions__account__guild__isnull=True, finance_transactions__status="posted", finance_transactions__kind="expense", finance_transactions__date__range=(start, end)),
         ), Value(ZERO), output_field=MONEY),
         transaction_count=Count(
             "finance_transactions__pk",
-            filter=Q(finance_transactions__status="posted", finance_transactions__date__range=(start, end)),
+            filter=Q(finance_transactions__account__guild__isnull=True, finance_transactions__status="posted", finance_transactions__date__range=(start, end)),
             distinct=True,
         ),
     ).values("name", "income", "expenditure", "transaction_count").order_by("-income", "name")[:100])

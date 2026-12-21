@@ -1,3 +1,4 @@
+from core.modal import modal_form
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -50,6 +51,7 @@ def meeting_list(request):
 
 @login_required
 @require("meetings.create")
+@modal_form
 def meeting_create(request):
     form = MeetingForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
@@ -67,6 +69,7 @@ def meeting_create(request):
 
 @login_required
 @require("meetings.edit")
+@modal_form
 def meeting_edit(request, pk):
     meeting = _meeting(request, pk)
     if not can_manage_meeting(request.user, meeting):

@@ -7,7 +7,7 @@
     <h1>Leadership</h1>
     <p>Committees and appointments across the organisational hierarchy.</p>
   </div>
-  {% if can_create %}<a class="btn btn-primary" href="{% url 'governance:create' %}">{% icon "plus" 16 %}New committee</a>{% endif %}
+  {% if can_create %}<a class="btn btn-primary" href="{% url 'governance:create' %}" hx-get="{% url 'governance:create' %}" hx-target="#modal-root">{% icon "plus" 16 %}New committee</a>{% endif %}
 </div>
 <div class="card pad" style="margin-bottom:16px">
   <div style="display:flex;align-items:center;gap:12px">
@@ -30,41 +30,29 @@
     <span class="badge">{{ committee.get_status_display }}</span>
   </div>
   <p class="hint">Term: {{ committee.term_start|date:"j M Y" }} – {{ committee.term_end|date:"j M Y" }} · {{ committee.tenure_years }} years{% if committee.status == "completed" %} · Completed {{ committee.completed_on|date:"j M Y" }}{% elif committee.is_expired %} · Term expired{% elif committee.days_remaining != None %} · {{ committee.days_remaining }} days remaining{% endif %}</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Position</th><th>Person</th><th>Parish</th><th></th></tr></thead>
-      <tbody>
+  <div class="rows">
       {% for appointment in committee.appointments.all %}
-        <tr>
-          <td>{{ appointment.get_position_display }}</td>
-          <td>{{ appointment.congregant.full_name }}</td>
-          <td>{{ appointment.congregant.parish.name }}</td>
-          <td>
-            {% if can_delete and user.is_superuser or can_delete and committee.scope_type == "parish" and user.parish_id == committee.parish_id or can_delete and committee.scope_type == "outstation" and user.parish_id == committee.outstation.parish_id %}
-            <form method="post" action="{% url 'governance:appointment_delete' appointment.pk %}">
-              {% csrf_token %}
-              <button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove appointment">{% icon "trash-2" 16 %}</button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="4" class="hint">No appointments recorded yet.</td></tr>
+      <div class="row">
+        <span class="avatar">{{ appointment.congregant.initials }}</span>
+        <span class="grow"><b>{{ appointment.congregant.full_name }}</b><span class="hint">{{ appointment.get_position_display }}, {{ appointment.congregant.parish.name }}</span></span>
+        {% if can_delete and user.is_superuser or can_delete and committee.scope_type == "parish" and user.parish_id == committee.parish_id or can_delete and committee.scope_type == "outstation" and user.parish_id == committee.outstation.parish_id %}
+        <form method="post" action="{% url 'governance:appointment_delete' appointment.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove appointment">{% icon "trash-2" 16 %}</button></form>
+        {% endif %}
+      </div>
+      {% empty %}<p class="hint">No appointments recorded yet.</p>
       {% endfor %}
-      </tbody>
-    </table>
   </div>
   {% if can_create and user.is_superuser or can_create and committee.scope_type == "parish" and user.parish_id == committee.parish_id or can_create and committee.scope_type == "outstation" and user.parish_id == committee.outstation.parish_id %}
     {% if committee.status == "active" %}
     <div class="actions-row">
-      <a class="btn btn-secondary" href="{% url 'governance:appointment_create' committee.pk %}">{% icon "user-plus" 16 %}Add appointment</a>
+      <a class="btn btn-secondary" href="{% url 'governance:appointment_create' committee.pk %}" hx-get="{% url 'governance:appointment_create' committee.pk %}" hx-target="#modal-root">{% icon "user-plus" 16 %}Add appointment</a>
     </div>
     {% endif %}
   {% endif %}
   {% if can_edit and user.is_superuser or can_edit and committee.scope_type == "parish" and user.parish_id == committee.parish_id or can_edit and committee.scope_type == "outstation" and user.parish_id == committee.outstation.parish_id %}
     {% if committee.status == "active" %}
     <div class="actions-row">
-      <a class="btn btn-ghost" href="{% url 'governance:edit' committee.pk %}">{% icon "pencil" 16 %}Edit committee</a>
+      <a class="btn btn-ghost" href="{% url 'governance:edit' committee.pk %}" hx-get="{% url 'governance:edit' committee.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit committee</a>
       <form method="post" action="{% url 'governance:complete' committee.pk %}">
         {% csrf_token %}
         <button class="btn btn-secondary" type="submit">{% icon "check-circle" 16 %}Mark term completed</button>

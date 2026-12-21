@@ -60,6 +60,10 @@ def congregant_lookup(request):
         scope_q = Q(baptism__isnull=True)
     elif scope == "confirmable":
         scope_q = Q(baptism__isnull=False, confirmation__isnull=True)
+    elif scope == "communicable":
+        scope_q = Q(baptism__isnull=False, first_communion__isnull=True)
+    elif scope == "baptised":
+        scope_q = Q(baptism__isnull=False)
     elif scope == "groom":
         scope_q = Q(gender__in=["M", ""])
     elif scope == "bride":
@@ -166,6 +170,8 @@ def congregant_detail(request, obj):
         "baptism": getattr(obj, "baptism", None),
         "confirmation": getattr(obj, "confirmation", None),
         "marriages": marriages,
+        "communion": getattr(obj, "first_communion", None),
+        "ordinations": obj.ordinations.all(),
     }
     from access_control.policies import has_permission
     if has_permission(request.user, "finance.view"):

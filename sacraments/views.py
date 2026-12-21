@@ -8,8 +8,8 @@ from accounts.permissions import require
 from accounts.services import current_parish, record
 from core.crud import Resource, location_q
 
-from .forms import BaptismForm, ConfirmationForm, MarriageForm
-from .models import Baptism, Confirmation, Marriage
+from .forms import BaptismForm, ConfirmationForm, FirstCommunionForm, MarriageForm, OrdinationForm
+from .models import Baptism, Confirmation, FirstCommunion, Marriage, Ordination
 
 
 def person_scoped(model):
@@ -128,7 +128,31 @@ marriages = Resource(
     **COMMON,
 )
 
-RESOURCES = [baptisms, confirmations, marriages]
+def simple_rows(obj, *extra):
+    return {"fields": [
+        ("Person", obj.congregant.full_name), *extra, ("Date", obj.date), ("Place", obj.place), ("Minister", obj.minister),
+        ("Register no.", obj.register_no), ("Certificate no.", obj.certificate_no), ("Notes", obj.notes),
+    ], "person": obj.congregant, **scan_context(obj)}
+
+
+def person_resource(key, prefix, model, form, label, plural, tab, rows, extra_row=()):
+    return Resource(
+        key=key, prefix=prefix, model=model, form=form, label=label, plural=plural,
+        subtitle=f"{label.capitalize()} register.", queryset=person_scoped(model), extras=year_extras(person_scoped(model)),
+        search=["congregant__first_name", "congregant__last_name", "certificate_no", "register_no", "minister"],
+        search_hint="Search name, certificate or register no.", tab_active=tab, detail_ctx=rows, initial=initial_for("congregant"),
+        layout=["Who", ["congregant"], label.capitalize(), *extra_row, ["date", "place"], ["minister", "register_no"], ["notes"],
+                "Certificate copy", ["certificate_file"]],
+        **COMMON,
+    )
+
+
+communions = person_resource("communion", "first-communions", FirstCommunion, FirstCommunionForm, "first communion", "first communions",
+                             "sacraments:communion_list", lambda request, obj: simple_rows(obj))
+ordinations = person_resource("ordination", "ordinations", Ordination, OrdinationForm, "ordination", "ordinations",
+                              "sacraments:ordination_list", lambda request, obj: simple_rows(obj, ("Ordained as", obj.get_order_display())), [["order"]])
+
+RESOURCES = [baptisms, communions, confirmations, marriages, ordinations]
 BY_KIND = {r.key: r for r in RESOURCES}
 
 

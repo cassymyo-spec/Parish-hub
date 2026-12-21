@@ -1,21 +1,32 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Start · Parish Hub{% endblock %}
+{% block title %}Control centre · Parish Hub{% endblock %}
 {% block content %}
 <div class="start">
-  <h1>Where would you like to go, {{ user.first_name }}?</h1>
-  <div class="tiles">
-    <a class="card tile" href="{% url 'core:parishes' %}"><i>{% icon "church" 22 %}</i><b>Parishes</b><span>Add parishes and members</span></a>
-    <a class="card tile" href="{% url 'core:overseers' %}"><i>{% icon "shield-check" 22 %}</i><b>Overseers</b><span>Give diocese access</span></a>
-    <a class="card tile" href="{% url 'core:diocese' %}"><i>{% icon "wallet" 22 %}</i><b>Diocese overview</b><span>Totals and finances</span></a>
-    <a class="card tile" href="{% url 'core:settings' %}"><i>{% icon "mail" 22 %}</i><b>Email settings</b><span>Mail server and sender</span></a>
-  </div>
-  <div class="start-head"><h2>Open a parish</h2>
-    <button class="btn btn-primary" hx-get="{% url 'core:parish_new' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add parish</button></div>
+  <header class="hero">
+    <div>
+      <p>{{ today|date:"l, j F" }}</p>
+      <h1>Welcome, {{ user.first_name }}</h1>
+    </div>
+    <button class="btn" hx-get="{% url 'core:parish_new' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add parish</button>
+    <dl>
+      <div><dt>Parishes</dt><dd>{{ totals.parishes }}</dd></div>
+      <div><dt>Outstations</dt><dd>{{ totals.outstations }}</dd></div>
+      <div><dt>Congregants</dt><dd>{{ totals.congregants }}</dd></div>
+      <div><dt>Users</dt><dd>{{ totals.members }}</dd></div>
+    </dl>
+  </header>
+  <nav class="quick" aria-label="Shortcuts">
+    <a href="{% url 'core:parishes' %}">{% icon "church" 20 %}<span>Parishes</span></a>
+    <a href="{% url 'core:overseers' %}">{% icon "shield-check" 20 %}<span>Overseers</span></a>
+    <a href="{% url 'core:diocese' %}">{% icon "wallet" 20 %}<span>Diocese</span></a>
+    <a href="{% url 'core:settings' %}">{% icon "settings" 20 %}<span>Settings</span></a>
+  </nav>
+  <h2 class="group">Open a parish</h2>
   <div class="card rows">
     {% for parish in parishes %}
     <div class="row"><span class="avatar">{{ parish.name|slice:":1" }}</span>
-      <div class="grow"><b>{{ parish.name }}</b><span>{{ parish.deanery.name|default:"No deanery" }} · {{ parish.diocese|default:"No diocese" }}</span></div>
+      <div class="grow"><b>{{ parish.name }}</b><span>{{ parish.deanery.name|default:"No deanery" }}, {{ parish.diocese|default:"No diocese" }}</span><span>{{ parish.people_total }} congregant{{ parish.people_total|pluralize }}, {{ parish.station_total }} outstation{{ parish.station_total|pluralize }}</span></div>
       {% include "platform/_open.html" %}</div>
     {% empty %}<div class="empty"><b>No parishes yet</b>Add your first parish to begin.</div>{% endfor %}
   </div>
