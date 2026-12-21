@@ -7,7 +7,7 @@ def seed_roles(sender, **kwargs):
     from .models import Role
 
     for spec in DEFAULT_ROLES:
-        Role.objects.get_or_create(
+        role, created = Role.objects.get_or_create(
             name=spec["name"],
             parish=None,
             defaults={
@@ -17,6 +17,13 @@ def seed_roles(sender, **kwargs):
                 "is_system": True,
             },
         )
+        # Keep built-in role templates aligned with newly introduced modules;
+        # parish-specific roles are never overwritten.
+        if not created and role.is_system:
+            role.description = spec["description"]
+            role.permissions = sorted(spec["permissions"])
+            role.grants_all = spec.get("grants_all", False)
+            role.save(update_fields=["description", "permissions", "grants_all", "updated_at"])
 
 
 class AccountsConfig(AppConfig):

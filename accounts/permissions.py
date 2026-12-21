@@ -17,6 +17,7 @@ MODULES = [
     ("governance", "Leadership and governance"),
     ("meetings", "Meetings and resolutions"),
     ("records", "Documents and records"),
+    ("communications", "Communication and notifications"),
     ("reports", "Reports"),
     ("logs", "Activity log"),
     ("settings", "Settings"),
@@ -41,7 +42,7 @@ CODE_LABELS = {f"{m}.{op}": f"{ml} {opl.lower()}" for m, ml in MODULES for op, o
 
 
 OVERSIGHT_CODES = {
-    f"{m}.view" for m in ("finance", "reports", "parish", "congregants", "families", "sacraments", "guilds", "governance", "meetings", "records")
+    f"{m}.view" for m in ("finance", "reports", "parish", "congregants", "families", "sacraments", "guilds", "governance", "meetings", "records", "communications")
 }
 
 
@@ -67,23 +68,23 @@ DEFAULT_ROLES = [
     {
         "name": "Secretary",
         "description": "Maintains congregant records, sacraments and certificates.",
-        "permissions": grant(_records, ["view", "create", "edit"]) | {"users.view", "reports.view", "parish.view", "governance.view", "meetings.view", "meetings.create", "meetings.edit", "records.view", "records.create", "records.edit"},
+        "permissions": grant(_records, ["view", "create", "edit"]) | {"users.view", "reports.view", "parish.view", "governance.view", "meetings.view", "meetings.create", "meetings.edit", "records.view", "records.create", "records.edit", "communications.view", "communications.create", "communications.edit"},
     },
     {
         "name": "Treasurer",
         "description": "Records and reviews parish finances.",
-        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view", "governance.view", "meetings.view", "records.view"},
+        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view", "governance.view", "meetings.view", "records.view", "communications.view"},
     },
     {
         "name": "Outstation Leader",
         "description": "Manages congregant and family records for assigned outstations.",
         "permissions": grant(["congregants", "families", "guilds"], ["view", "create", "edit"])
-        | {"sacraments.view", "certificates.view", "parish.view", "governance.view", "meetings.view", "meetings.create", "meetings.edit", "records.view", "records.create", "records.edit"},
+        | {"sacraments.view", "certificates.view", "parish.view", "governance.view", "meetings.view", "meetings.create", "meetings.edit", "records.view", "records.create", "records.edit", "communications.view", "communications.create", "communications.edit"},
     },
     {
         "name": "Read only",
         "description": "Can view records and reports. Cannot change anything.",
-        "permissions": grant(_records, ["view"]) | {"reports.view", "parish.view", "governance.view", "meetings.view", "records.view"},
+        "permissions": grant(_records, ["view"]) | {"reports.view", "parish.view", "governance.view", "meetings.view", "records.view", "communications.view"},
     },
 ]
 

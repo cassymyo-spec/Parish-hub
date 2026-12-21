@@ -104,3 +104,9 @@ Parish Hub includes a Meetings module for scheduling meetings at Diocese, Deaner
 ## Document and Records Management
 
 The `records` application maintains official document registers across Diocese, Deanery, Parish and Outstation scopes. It supports categorized records, publication and archival status, immutable file versions, authenticated downloads and hierarchical permissions. See `documentation/DOCUMENT-AND-RECORDS-MANAGEMENT.md`.
+
+## Communication and Notifications
+
+The `communications` application provides targeted announcements, official circulars, meeting invitations and urgent notices across Diocese, Deanery, Parish and Outstation scopes. It includes draft/scheduled/published/archived lifecycles, in-app notification inboxes, read tracking, optional email delivery, links to meetings and official records, and a scheduled-publishing management command. The first release sends to active Parish Hub user accounts; SMS and WhatsApp integrations are future work. See `documentation/COMMUNICATIONS-AND-NOTIFICATIONS.md`.
+
+To publish scheduled announcements automatically, run `python manage.py publish_scheduled_announcements` from cron or an existing task scheduler every few minutes. Configure and test the existing email backend before enabling email delivery.

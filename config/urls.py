@@ -11,6 +11,7 @@ urlpatterns = [
     path("", include("governance.urls")),
     path("", include("meetings.urls")),
     path("", include("records.urls")),
+    path("", include("communications.urls")),
     path("", include("core.urls")),
 ]
 

@@ -14,6 +14,8 @@ NAV = [
     ("governance:list", "Leadership", "users-round", "governance.view"),
     ("meetings:list", "Meetings", "calendar-days", "meetings.view", "meetings"),
     ("records:list", "Documents", "folder-open", "records.view", "records"),
+    ("communications:list", "Communications", "send", "communications.view", "communications"),
+    ("communications:inbox", "My inbox", "inbox", None),
     ("core:settings", "Settings", "settings", "settings.view"),
 ]
 

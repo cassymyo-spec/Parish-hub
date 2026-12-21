@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "governance",
     "meetings",
     "records",
+    "communications",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,7 @@
+# Parish Hub Documentation
+
+- [Security implementation](SECURITY-IMPLEMENTATION.md) — tenant isolation, central permissions and PostgreSQL RLS.
+- [Leadership and governance](LEADERSHIP-GOVERNANCE.md) — committees, appointments and configurable tenure.
+- [Meetings, minutes and resolutions](MEETINGS-MINUTES-RESOLUTIONS.md) — meeting lifecycle, attendance, minutes, decisions and actions.
+- [Document and records management](DOCUMENT-AND-RECORDS-MANAGEMENT.md) — official records, versioning and private downloads.
+- [Communications and notifications](COMMUNICATIONS-AND-NOTIFICATIONS.md) — announcements, audience targeting, inbox and email delivery.
