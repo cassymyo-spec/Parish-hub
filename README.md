@@ -96,3 +96,7 @@ Email settings are for superusers. Shared roles are read only for parishes.
 ## Leadership and governance
 
 Parish Hub includes a Leadership and Governance module for committees at Diocese, Deanery, Parish and Outstation level. It supports chairman, vice chairman, secretary, vice secretary, treasurer and multiple committee members. The default tenure is four years and can be changed in Settings → Governance. See `documentation/LEADERSHIP-GOVERNANCE.md` for the data model, lifecycle, permissions and deployment notes.
+
+### Meetings and resolutions
+
+Parish Hub includes a Meetings module for scheduling meetings at Diocese, Deanery, Parish and Outstation level. It supports agenda planning, attendance, minutes, resolutions and assigned follow-up actions. See `documentation/MEETINGS-MINUTES-RESOLUTIONS.md` for details and deployment instructions.

@@ -12,6 +12,7 @@ NAV = [
     ("core:parish", "Parish", "church", "parish.view"),
     ("accounts:log_list", "Activity", "history", "logs.view"),
     ("governance:list", "Leadership", "users-round", "governance.view"),
+    ("meetings:list", "Meetings", "calendar-days", "meetings.view", "meetings"),
     ("core:settings", "Settings", "settings", "settings.view"),
 ]
 
