@@ -7,6 +7,7 @@ from access_control.policies import accessible_parishes
 from core.models import Deanery, Diocese, Outstation
 from people.models import Congregant
 from .comparisons import build_comparisons
+from .membership_history import build_membership_history
 
 
 def _parse_date(value, fallback):
@@ -20,8 +21,8 @@ def build_overview(user, params):
     """Build a permission-scoped institutional and membership snapshot."""
     today = timezone.localdate()
     default_start = today.replace(month=1, day=1)
-    start = _parse_date(params.get("start"), default_start)
-    end = _parse_date(params.get("end"), today)
+    start = min(_parse_date(params.get("start"), default_start), today)
+    end = min(_parse_date(params.get("end"), today), today)
     if start > end:
         start, end = end, start
     # Bound date windows to keep expensive historical scans predictable.
@@ -109,6 +110,7 @@ def build_overview(user, params):
         },
         "membership": membership,
         "comparisons": build_comparisons(parishes, comparison_outstations, {"diocese": diocese_id, "deanery": deanery_id, "parish": parish_id}, start, end),
+        "membership_history": build_membership_history(parishes, start, end, outstation_id or None),
         "outstation_distribution": outstation_distribution,
         "unassigned_outstation_members": unassigned,
         "data_quality": {

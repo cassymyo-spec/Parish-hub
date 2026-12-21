@@ -39,7 +39,7 @@ INSTALLED_APPS = [
     "core",
     "access_control",
     "accounts",
-    "people",
+    "people.apps.PeopleConfig",
     "sacraments",
     "finance",
     "guilds",

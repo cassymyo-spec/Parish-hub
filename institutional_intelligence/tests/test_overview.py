@@ -106,3 +106,18 @@ class InstitutionalOverviewTests(TestCase):
         self.assertEqual(comparisons["level"], "outstation")
         self.assertEqual(comparisons["total_entities"], 2)
         self.assertEqual({row["name"] for row in comparisons["rows"]}, {"Test Outstation", "Second Outstation"})
+
+    def test_financial_intelligence_requires_finance_view_permission(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("institutional_intelligence:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["financial_intelligence"]["available"])
+
+    def test_financial_intelligence_is_available_with_finance_view_permission(self):
+        membership = OrganizationMembership.objects.get(user=self.user)
+        membership.permissions = ["reports.view", "finance.view"]
+        membership.save(update_fields=["permissions"])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("institutional_intelligence:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["financial_intelligence"]["available"])

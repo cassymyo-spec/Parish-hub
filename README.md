@@ -113,4 +113,7 @@ To publish scheduled announcements automatically, run `python manage.py publish_
 
 ## Institutional Intelligence
 
-The `institutional_intelligence` app provides a permission-scoped, read-only institutional overview and hierarchical membership comparisons. Phase 1 covers organisational coverage, membership snapshots, demographic completeness and outstation distribution. Phase 2 compares accessible dioceses, deaneries, parishes or outstations according to the selected organisational scope. See `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-1.md` and `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-2.md` for metric definitions, limitations and verification instructions.
+The `institutional_intelligence` app provides a permission-scoped, read-only institutional overview and hierarchical membership comparisons. Phase 1 covers organisational coverage, membership snapshots, demographic completeness and outstation distribution. Phase 2 compares accessible dioceses, deaneries, parishes or outstations according to the selected organisational scope. Phase 3 adds append-only membership events, status baselines, growth and active-member snapshots. See `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-1.md`, `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-2.md` and `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-3.md` for metric definitions, limitations and verification instructions.
+
+
+Institutional Intelligence Phase 3 documentation: `documentation/INSTITUTIONAL-INTELLIGENCE-PHASE-3.md`.

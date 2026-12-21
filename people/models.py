@@ -105,3 +105,46 @@ class Congregant(SyncModel):
         today = date.today()
         dob = self.date_of_birth
         return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
+class MembershipEvent(SyncModel):
+    """Append-only membership history used for reliable growth reporting.
+
+    Events store a small identity snapshot so the audit trail remains readable
+    if a congregant record is later removed. Status history begins at the
+    migration baseline for existing records; earlier status changes cannot be
+    reconstructed from the current Congregant row.
+    """
+
+    REGISTERED = "registered"
+    STATUS_CHANGED = "status_changed"
+    STATUS_BASELINE = "status_baseline"
+    LOCATION_CHANGED = "location_changed"
+    REMOVED = "removed"
+    EVENT_TYPES = [
+        (REGISTERED, "Registered"),
+        (STATUS_CHANGED, "Status changed"),
+        (STATUS_BASELINE, "Tracking baseline"),
+        (LOCATION_CHANGED, "Location changed"),
+        (REMOVED, "Record removed"),
+    ]
+
+    parish = models.ForeignKey("core.Parish", on_delete=models.PROTECT, related_name="membership_events")
+    congregant_ref = models.UUIDField(null=True, blank=True)
+    member_name = models.CharField(max_length=161)
+    event_type = models.CharField(max_length=24, choices=EVENT_TYPES)
+    effective_date = models.DateField(db_index=True)
+    from_status = models.CharField(max_length=10, blank=True)
+    to_status = models.CharField(max_length=10, blank=True)
+    from_outstation_ref = models.UUIDField(null=True, blank=True)
+    to_outstation_ref = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["effective_date", "created_at"]
+        indexes = [
+            models.Index(fields=["parish", "effective_date", "event_type"], name="people_memb_parish_date_idx"),
+            models.Index(fields=["congregant_ref", "effective_date"], name="people_memb_ref_date_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.member_name}: {self.get_event_type_display()} ({self.effective_date})"
