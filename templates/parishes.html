@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Parishes{% endblock %}
+{% block content %}
+<h1>Parishes</h1>
+{% if password %}<div class="card" style="padding:16px;margin-bottom:16px">Account created. Temporary password: <strong>{{ password }}</strong>. Copy it now.</div>{% endif %}
+<div class="card" style="padding:16px;margin-bottom:16px">
+  <h2>Add parish</h2>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="parish">
+    {% for field in parish_form %}{% include "partials/field.html" %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Add parish</button>
+  </form>
+</div>
+<div class="card" style="padding:16px;margin-bottom:16px">
+  <h2>Add member</h2>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="member">
+    {% for field in member_form %}{% include "partials/field.html" %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Add member</button>
+  </form>
+</div>
+<div class="card" style="padding:16px;margin-bottom:16px;overflow-x:auto">
+  <h2>Diocese overseers</h2>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="overseer">
+    {% for field in overseer_form %}{% include "partials/field.html" %}{% endfor %}
+    <button class="btn btn-primary" type="submit">Add overseer</button>
+  </form>
+  <table class="table"><tbody>
+    {% for d in dioceses %}{% for o in d.overseers.all %}
+    <tr><td>{{ o.full_name }}</td><td>{{ o.email }}</td><td>{{ d.name }}</td>
+      <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_overseer"><input type="hidden" name="diocese" value="{{ d.pk }}"><input type="hidden" name="user" value="{{ o.pk }}"><button class="btn btn-ghost" type="submit">Remove</button></form></td></tr>
+    {% endfor %}{% endfor %}
+  </tbody></table>
+</div>
+{% for parish in parishes %}
+<div class="card" style="padding:16px;margin-bottom:16px;overflow-x:auto">
+  <h2>{{ parish.name }}</h2>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="diocese"><input type="hidden" name="parish" value="{{ parish.pk }}"><input name="diocese" value="{{ parish.diocese.name|default:'' }}" placeholder="Diocese"> <button class="btn btn-ghost" type="submit">Save diocese</button></form>
+  <table class="table">
+    <tbody>
+      {% for m in parish.memberships.all %}
+      <tr><td>{{ m.user.full_name }}</td><td>{{ m.user.email }}</td><td>{{ m.role.name|default:"No role" }}</td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="membership" value="{{ m.pk }}"><button class="btn btn-ghost" type="submit">Remove</button></form></td></tr>
+      {% empty %}<tr><td>No members yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endblock %}

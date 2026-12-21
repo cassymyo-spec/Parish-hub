@@ -37,6 +37,11 @@ ALL_CODES = [f"{m}.{op}" for m, _ in MODULES for op, _ in module_ops(m)]
 CODE_LABELS = {f"{m}.{op}": f"{ml} {opl.lower()}" for m, ml in MODULES for op, opl in module_ops(m)}
 
 
+OVERSIGHT_CODES = {
+    f"{m}.view" for m in ("finance", "reports", "parish", "congregants", "families", "sacraments", "guilds")
+}
+
+
 def grant(modules, ops):
     return {f"{m}.{o}" for m in modules for o in ops if f"{m}.{o}" in ALL_CODES}
 

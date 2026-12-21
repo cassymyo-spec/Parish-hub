@@ -354,7 +354,7 @@ class UserCrudTests(Base):
         self.assertTrue(extra.is_active)
 
     def test_last_admin_cannot_be_deactivated_or_deleted(self):
-        root = User.objects.create_superuser("root@x.org", "Pass12345!x", first_name="Root", last_name="User")
+        root = User.objects.create_superuser("root@x.org", "Pass12345!x", first_name="Root", last_name="User", parish=self.parish)
         self.login(root)
         self.client.post(reverse("accounts:user_toggle_active", args=[self.admin.pk]), **HX)
         self.client.post(reverse("accounts:user_delete", args=[self.admin.pk]), **HX)
@@ -370,7 +370,7 @@ class UserCrudTests(Base):
         self.assertFalse(second.is_active)
 
     def test_demoting_last_admin_blocked(self):
-        root = User.objects.create_superuser("root@x.org", "Pass12345!x", first_name="Root", last_name="User")
+        root = User.objects.create_superuser("root@x.org", "Pass12345!x", first_name="Root", last_name="User", parish=self.parish)
         self.login(root)
         response = self.client.post(
             reverse("accounts:user_edit", args=[self.admin.pk]),
@@ -551,9 +551,9 @@ class ParishTests(Base):
             reverse("accounts:user_reset_password", args=[self.secretary.pk]),
             reverse("accounts:user_delete", args=[self.secretary.pk]),
             reverse("accounts:role_create"),
-            reverse("accounts:role_edit", args=[Role.objects.get(name="Secretary").pk]),
-            reverse("accounts:role_edit", args=[Role.objects.get(name="Parish Admin").pk]),
-            reverse("accounts:role_delete", args=[Role.objects.create(name="Temp role").pk]),
+            reverse("accounts:role_edit", args=[Role.objects.create(name="Local Secretary", parish=self.parish).pk]),
+            reverse("accounts:role_edit", args=[Role.objects.create(name="Local Parish Admin", parish=self.parish).pk]),
+            reverse("accounts:role_delete", args=[Role.objects.create(name="Temp role", parish=self.parish).pk]),
             reverse("core:parish_edit"),
             reverse("core:outstation_create"),
             reverse("core:outstation_edit", args=[self.bvirindi.pk]),
@@ -620,6 +620,10 @@ class LoginPageTests(Base):
 
 
 class EmailSettingsTests(Base):
+    def setUp(self):
+        super().setUp()
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+
     def form(self, **extra):
         data = {"host": "smtp.example.org", "port": 465, "security": "ssl", "username": "mailer", "password": "s3cret-pass", "from_name": "St Paul's", "from_email": "parish@example.org"}
         data.update(extra)

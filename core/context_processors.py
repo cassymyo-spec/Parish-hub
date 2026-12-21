@@ -36,5 +36,9 @@ def shell(request):
         if name == "accounts:user_list" and section == "accounts:role":
             active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})
+    if user.is_superuser or user.dioceses.exists():
+        items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "church", "active": current == "core:diocese"})
+    if user.is_superuser:
+        items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "church", "active": current == "core:parishes"})
     flash = [{"message": str(m.message), "type": m.level_tag or "info"} for m in get_messages(request)]
     return {"nav_items": items, "current_parish": current_parish(user), "flash": flash}

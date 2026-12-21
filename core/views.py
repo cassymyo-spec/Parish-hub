@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.mail import EmailMessage
-from django.db.models import Count, Q
+from django.db import transaction
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,12 +14,13 @@ from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from accounts.models import ActivityLog, User
+from accounts.models import ActivityLog, ParishMembership, User
 from accounts.permissions import forbidden, is_htmx, require, toast_header
-from accounts.services import current_parish, record, visible_users
+from accounts.services import current_parish, record, temp_password, visible_users
+from accounts.views import parse_uuid
 
-from .forms import EmailSettingsForm, OutstationForm, ParishForm
-from .models import EmailSettings, Outstation, Parish
+from .forms import EmailSettingsForm, MemberForm, NewParishForm, OutstationForm, OverseerForm, ParishForm
+from .models import Diocese, EmailSettings, Outstation, Parish
 
 
 def permission_denied(request, exception=None):
@@ -119,7 +121,7 @@ def dashboard(request):
     ctx["outstation_count"] = parish.outstations.filter(is_active=True).count() if parish else 0
     if user.can("logs.view"):
         logs = ActivityLog.objects.select_related("actor")
-        if not user.is_superuser:
+        if user.parish_id or not user.is_superuser:
             logs = logs.filter(parish=user.parish)
         ctx["recent"] = logs[:6]
     return render(request, "dashboard.html", ctx)
@@ -161,7 +163,7 @@ def parish_detail(request):
     parish = parish_for(request)
     stations = []
     if parish:
-        stations = parish.outstations.annotate(user_count=Count("users")).order_by("name")
+        stations = parish.outstations.annotate(user_count=Count("memberships")).order_by("name")
     return render(request, "parish/detail.html", {"parish": parish, "stations": stations})
 
 
@@ -219,7 +221,7 @@ def outstation_edit(request, pk):
 @require("parish.delete")
 def outstation_delete(request, pk):
     parish = parish_for(request)
-    station = get_object_or_404(Outstation.objects.annotate(user_count=Count("users")), pk=pk, parish=parish)
+    station = get_object_or_404(Outstation.objects.annotate(user_count=Count("memberships")), pk=pk, parish=parish)
     if request.method == "POST":
         if station.user_count:
             return HttpResponse(
@@ -276,3 +278,113 @@ def settings_test_email(request):
         return HttpResponse(status=204, headers={"HX-Trigger": toast_header(f"Test failed: {detail}", "error")})
     message = f"Test email sent to {request.user.email}." if sent else "The server accepted no message."
     return HttpResponse(status=204, headers={"HX-Trigger": toast_header(message, "success" if sent else "error")})
+
+
+@login_required
+def diocese(request):
+    from finance.models import FinanceTransaction
+
+    mine = request.user.dioceses.all()
+    if not (request.user.is_superuser or mine):
+        return forbidden(request)
+    year = timezone.localdate().year
+    rows = []
+    for parish in Parish.objects.filter(diocese__in=Diocese.objects.all() if request.user.is_superuser else mine, is_active=True).select_related("diocese"):
+        money = FinanceTransaction.objects.filter(parish=parish, status="posted", date__year=year).aggregate(
+            income=Sum("amount", filter=Q(kind="income")), expense=Sum("amount", filter=Q(kind="expense"))
+        )
+        rows.append({
+            "parish": parish,
+            "congregants": parish.congregants.filter(status="active").count(),
+            "baptisms": parish.baptisms.filter(date__year=year).count(),
+            "confirmations": parish.confirmations.filter(date__year=year).count(),
+            "marriages": parish.marriages.filter(date__year=year).count(),
+            "income": money["income"] or 0,
+            "expense": money["expense"] or 0,
+        })
+    return render(request, "diocese.html", {"rows": rows, "year": year})
+
+
+def new_account(data):
+    password = temp_password()
+    user = User.objects.create_user(
+        data["email"], password, first_name=data["first_name"], last_name=data["last_name"], must_change_password=True
+    )
+    return user, password
+
+
+@login_required
+def parishes(request):
+    if not request.user.is_superuser:
+        return forbidden(request)
+    action = request.POST.get("action")
+    parish_form = NewParishForm(request.POST if action == "parish" else None, prefix="p")
+    member_form = MemberForm(request.POST if action == "member" else None, prefix="m")
+    overseer_form = OverseerForm(request.POST if action == "overseer" else None, prefix="o")
+    password = None
+
+    if action == "parish" and parish_form.is_valid():
+        name = parish_form.cleaned_data["diocese"].strip()
+        diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
+        parish = Parish.objects.create(name=parish_form.cleaned_data["name"], diocese=diocese)
+        record(request.user, "created", "Parish", parish.name, parish=parish)
+        messages.success(request, f"{parish.name} added.")
+        return redirect("core:parishes")
+
+    if action == "member" and member_form.is_valid():
+        data = member_form.cleaned_data
+        user = data["user"]
+        with transaction.atomic():
+            if user is None:
+                user, password = new_account(data)
+            ParishMembership.objects.update_or_create(
+                user=user, parish=data["parish"], defaults={"role": data["role"], "is_active": True}
+            )
+        record(request.user, "created", "Member", user.full_name, parish=data["parish"])
+        if password is None:
+            messages.success(request, f"{user.full_name} added to {data['parish']}.")
+            return redirect("core:parishes")
+        member_form = MemberForm(prefix="m")
+
+    if action == "overseer" and overseer_form.is_valid():
+        data = overseer_form.cleaned_data
+        with transaction.atomic():
+            user, password = data["user"], None
+            if user is None:
+                user, password = new_account(data)
+            data["diocese"].overseers.add(user)
+        record(request.user, "created", "Overseer", user.full_name, data["diocese"].name)
+        if password is None:
+            messages.success(request, f"{user.full_name} now oversees {data['diocese']}.")
+            return redirect("core:parishes")
+        overseer_form = OverseerForm(prefix="o")
+
+    if action == "remove_overseer":
+        diocese = get_object_or_404(Diocese, pk=parse_uuid(request.POST.get("diocese")))
+        user = get_object_or_404(diocese.overseers, pk=parse_uuid(request.POST.get("user")))
+        diocese.overseers.remove(user)
+        record(request.user, "deleted", "Overseer", user.full_name, diocese.name)
+        messages.success(request, "Overseer removed.")
+        return redirect("core:parishes")
+
+    if action == "diocese":
+        parish = get_object_or_404(Parish, pk=parse_uuid(request.POST.get("parish")))
+        name = request.POST.get("diocese", "").strip()[:120]
+        parish.diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
+        parish.save(update_fields=["diocese", "updated_at"])
+        record(request.user, "updated", "Parish", parish.name, "Diocese changed", parish=parish)
+        messages.success(request, "Diocese saved.")
+        return redirect("core:parishes")
+
+    if action == "remove":
+        membership = get_object_or_404(ParishMembership, pk=parse_uuid(request.POST.get("membership")))
+        record(request.user, "deleted", "Member", membership.user.full_name, parish=membership.parish)
+        membership.delete()
+        messages.success(request, "Member removed.")
+        return redirect("core:parishes")
+
+    rows = Parish.objects.select_related("diocese").prefetch_related("memberships__user", "memberships__role")
+    return render(request, "parishes.html", {
+        "parishes": rows, "parish_form": parish_form, "member_form": member_form, "password": password,
+        "overseer_form": overseer_form, "dioceses": Diocese.objects.prefetch_related("overseers"),
+    })

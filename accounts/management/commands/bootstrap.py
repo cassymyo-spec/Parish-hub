@@ -25,7 +25,7 @@ class Command(BaseCommand):
         parish, _ = Parish.objects.get_or_create(name=opts["parish"])
         for name in opts["outstation"]:
             Outstation.objects.get_or_create(parish=parish, name=name)
-        role = Role.objects.get(name="Parish Admin")
+        role = Role.objects.get(name="Parish Admin", parish=None)
         email = opts["email"].lower()
         if User.objects.filter(email=email).exists():
             raise CommandError("A user with that email already exists.")

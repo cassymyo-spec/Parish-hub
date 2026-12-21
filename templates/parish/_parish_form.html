@@ -5,7 +5,7 @@
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors.0 }}</div>{% endif %}
   {% include "partials/field.html" with field=form.name %}
-  {% include "partials/field.html" with field=form.diocese %}
+  
   {% include "partials/field.html" with field=form.address %}
   <div class="grid-2">
     {% include "partials/field.html" with field=form.phone %}

@@ -2,6 +2,8 @@ import uuid
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.db.models.signals import m2m_changed, post_delete, post_save
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -11,7 +13,8 @@ from .permissions import ALL_CODES
 
 
 class Role(SyncModel):
-    name = models.CharField(max_length=60, unique=True)
+    parish = models.ForeignKey(Parish, null=True, blank=True, on_delete=models.CASCADE, related_name="roles")
+    name = models.CharField(max_length=60)
     description = models.CharField(max_length=200, blank=True)
     permissions = models.JSONField(default=list, blank=True)
     grants_all = models.BooleanField(default=False)
@@ -19,6 +22,14 @@ class Role(SyncModel):
 
     class Meta:
         ordering = ["-grants_all", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["parish", "name"], name="uniq_role_per_parish"),
+            models.UniqueConstraint(fields=["name"], condition=models.Q(parish=None), name="uniq_shared_role"),
+        ]
+
+    @classmethod
+    def available(cls, parish):
+        return cls.objects.filter(models.Q(parish=None) | models.Q(parish=parish))
 
     def __str__(self):
         return self.name
@@ -90,6 +101,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = UserManager()
+    membership = None
+    parish_choices = ()
+    oversight = False
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
@@ -103,6 +117,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     def save(self, *args, **kwargs):
         self.email = self.email.lower()
         self.is_clergy = self.user_type == "clergy"
+        if self.oversight and not kwargs.get("update_fields"):
+            # A parish being overseen is never saved as the user's own.
+            skip = {"parish", "role", "main_church_access"}
+            kwargs["update_fields"] = [f.name for f in self._meta.concrete_fields if not f.primary_key and f.name not in skip]
         super().save(*args, **kwargs)
 
     @property
@@ -132,6 +150,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.role.codes if self.role_id else set()
 
     def can(self, code):
+        if code.startswith("settings.") and not self.is_superuser:
+            return False
         return self.is_active and code in self.permission_codes
 
     def has_perm(self, perm, obj=None):
@@ -156,6 +176,10 @@ class User(AbstractBaseUser, PermissionsMixin):
             return False
         if not self.is_parish_admin and self.parish_id != target.parish_id:
             return False
+        if target.pk != self.pk and target.dioceses.exists():
+            return False
+        if target.pk != self.pk and target.memberships.filter(is_active=True).exclude(parish_id=self.parish_id).exists():
+            return False
         if target.role_id is None:
             return True
         return self.can_assign(target.role)
@@ -163,11 +187,67 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def location_names(self):
         names = ["Main church"] if self.main_church_access else []
-        return names + [s.name for s in self.outstations.all()]
+        return names + [s.name for s in self._stations()]
 
     @property
     def outstation_ids(self):
-        return list(self.outstations.values_list("pk", flat=True))
+        return [s.pk for s in self._stations()]
+
+    def _stations(self):
+        if self.membership is None:
+            return self.outstations.all()
+        return self.membership.outstations.all() if self.membership else []
+
+
+class ParishMembership(SyncModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
+    parish = models.ForeignKey(Parish, on_delete=models.CASCADE, related_name="memberships")
+    role = models.ForeignKey(Role, null=True, blank=True, on_delete=models.PROTECT, related_name="memberships")
+    outstations = models.ManyToManyField(Outstation, blank=True, related_name="memberships")
+    main_church_access = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["parish__name"]
+        constraints = [models.UniqueConstraint(fields=["user", "parish"], name="uniq_membership")]
+
+    def __str__(self):
+        return f"{self.user} at {self.parish}"
+
+
+# User.parish, role and main_church_access mirror the membership in use.
+@receiver(post_save, sender=User)
+def mirror_to_membership(sender, instance, raw=False, update_fields=None, **kwargs):
+    if raw or instance.is_superuser or not instance.parish_id:
+        return
+    if update_fields and not {"parish", "role", "main_church_access"} & set(update_fields):
+        return
+    membership, created = ParishMembership.objects.update_or_create(
+        user=instance, parish_id=instance.parish_id,
+        defaults={"role_id": instance.role_id, "main_church_access": instance.main_church_access},
+    )
+    if created:
+        membership.outstations.set(instance.outstations.filter(parish_id=instance.parish_id))
+
+
+@receiver(m2m_changed, sender=User.outstations.through)
+def mirror_outstations(sender, instance, action, reverse, **kwargs):
+    if reverse or not action.startswith("post_"):
+        return
+    for membership in ParishMembership.objects.filter(user=instance, parish_id=instance.parish_id):
+        membership.outstations.set(instance.outstations.filter(parish_id=instance.parish_id))
+
+
+@receiver(post_save, sender=ParishMembership)
+def mirror_to_user(sender, instance, **kwargs):
+    user = User.objects.filter(pk=instance.user_id)
+    user.filter(parish=None).update(parish=instance.parish_id)
+    user.filter(parish=instance.parish_id).update(role=instance.role_id, main_church_access=instance.main_church_access)
+
+
+@receiver(post_delete, sender=ParishMembership)
+def clear_user(sender, instance, **kwargs):
+    User.objects.filter(pk=instance.user_id, parish=instance.parish_id).update(parish=None, role=None)
 
 
 class ActivityLog(SyncModel):

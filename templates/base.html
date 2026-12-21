@@ -49,11 +49,20 @@
         <div class="pop" role="menu" hidden>
           <div class="pop-head">
             <span class="avatar avatar-lg">{{ user.initials }}</span>
-            <div><b>{{ user.full_name }}</b><span>{{ user.email }}</span><em>{% if user.is_superuser %}Superuser{% else %}{{ user.role.name|default:"No role" }}{% endif %}</em></div>
+            <div><b>{{ user.full_name }}</b><span>{{ user.email }}</span><em>{% if user.is_superuser %}Superuser{% elif user.oversight %}Diocese oversight{% else %}{{ user.role.name|default:"No role" }}{% endif %}</em></div>
           </div>
           <a role="menuitem" href="{% url 'accounts:profile' %}">{% icon "user" 16 %}My profile</a>
           <a role="menuitem" href="{% url 'accounts:password_change' %}">{% icon "key" 16 %}Change password</a>
           <button role="menuitem" type="button" data-theme-toggle><span class="t-moon">{% icon "moon" 16 %}Dark mode</span><span class="t-sun">{% icon "sun" 16 %}Light mode</span></button>
+          {% if user.parish_choices|length > 1 %}
+          <hr>
+          {% for p in user.parish_choices %}
+          <form method="post" action="{% url 'accounts:switch_parish' %}" data-logout>
+            {% csrf_token %}<input type="hidden" name="parish" value="{{ p.pk }}">
+            <button role="menuitem" type="submit">{% icon "church" 16 %}{{ p.name }}{% if p.pk == current_parish.pk %} ✓{% endif %}</button>
+          </form>
+          {% endfor %}
+          {% endif %}
           <hr>
           <form method="post" action="{% url 'accounts:logout' %}" data-logout>
             {% csrf_token %}

@@ -9,6 +9,7 @@ def seed_roles(sender, **kwargs):
     for spec in DEFAULT_ROLES:
         Role.objects.get_or_create(
             name=spec["name"],
+            parish=None,
             defaults={
                 "description": spec["description"],
                 "permissions": sorted(spec["permissions"]),

@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import Role, User
-from core.models import Outstation, Parish
+from core.models import Diocese, Outstation, Parish
 from people.models import Congregant, Family, Section
 from sacraments.models import Baptism, Confirmation, Marriage
 
@@ -14,7 +14,7 @@ HX = {"HTTP_HX_REQUEST": "true"}
 class Base(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.parish = Parish.objects.create(name="St Paul's", diocese="Mutare")
+        cls.parish = Parish.objects.create(name="St Paul's", diocese=Diocese.objects.create(name="Mutare"))
         cls.other_parish = Parish.objects.create(name="Other")
         cls.bvi = Outstation.objects.create(parish=cls.parish, name="Bvirindi")
         cls.luke = Outstation.objects.create(parish=cls.parish, name="St Luke")

@@ -1,0 +1,167 @@
+from datetime import date
+
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.urls import URLResolver, get_resolver, reverse
+
+from accounts.models import Role, User
+from core.models import Diocese, EmailSettings, Outstation, Parish
+from finance.models import FinanceAccount, FinanceCategory, FinanceTransaction
+from guilds.models import Guild, GuildMembership
+from people.models import Congregant, Family, Section
+from sacraments.models import Baptism, Confirmation, Marriage
+
+
+def uuid_routes(patterns=None, namespace=""):
+    for p in patterns or get_resolver().url_patterns:
+        if isinstance(p, URLResolver):
+            if p.namespace != "admin":
+                yield from uuid_routes(p.url_patterns, p.namespace or namespace)
+        elif "<uuid:" in str(p.pattern):
+            yield namespace, p.name, list(p.pattern.converters)
+
+
+class IsolationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        a, b = Parish.objects.create(name="A"), Parish.objects.create(name="B")
+        role = Role.objects.get(name="Parish Admin")
+        cls.a, cls.b = a, b
+        cls.admin = User.objects.create_user("a@x.org", "Pass12345!x", parish=a, role=role, first_name="A", last_name="A")
+        person = Congregant.objects.create(parish=b, first_name="Zed", last_name="Hidden")
+        rite = dict(parish=b, congregant=person, date=date(2026, 1, 1), place="B", minister="B")
+        account = FinanceAccount.objects.create(parish=b, name="B cash", opening_date=date(2026, 1, 1))
+        category = FinanceCategory.objects.create(parish=b, name="B costs", kind="expense")
+        guild = Guild.objects.create(parish=b, name="B guild")
+        cls.person, cls.account, cls.category = person, account, category
+        cls.objects = {
+            "role": Role.objects.create(name="B role", parish=b),
+            "user": User.objects.create_user("b@x.org", "Pass12345!x", parish=b, role=role, first_name="B", last_name="B"),
+            "outstation": Outstation.objects.create(parish=b, name="B station"),
+            "account": account,
+            "category": category,
+            "transaction": FinanceTransaction.objects.create(
+                parish=b, account=account, category=category, kind="expense", amount=5, description="x", date=date(2026, 2, 1)
+            ),
+            "guild": guild,
+            "membership": GuildMembership.objects.create(parish=b, guild=guild, congregant=person, joined_on=date(2026, 1, 1)),
+            "congregant": person,
+            "family": Family.objects.create(parish=b, name="B family"),
+            "section": Section.objects.create(parish=b, name="B section"),
+            "baptism": Baptism.objects.create(**rite),
+            "confirmation": Confirmation.objects.create(**rite),
+            "marriage": Marriage.objects.create(
+                parish=b, groom_name="G", bride_name="H", date=date(2026, 1, 1), place="B", minister="B"
+            ),
+        }
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def urls(self):
+        for ns, name, args in uuid_routes():
+            if "membership_pk" in args:
+                yield reverse(f"{ns}:{name}", args=[self.objects["membership"].pk])
+            elif "kind" in args:
+                for kind in ("baptism", "confirmation", "marriage"):
+                    yield reverse(f"{ns}:{name}", args=[kind, self.objects[kind].pk])
+            else:
+                key = name.split("_")[0]
+                if ns == "guilds":
+                    key = "guild"
+                yield reverse(f"{ns}:{name}", args=[self.objects[key].pk])
+
+    def test_every_record_route_refuses_another_parish(self):
+        before = {k: type(o).objects.filter(pk=o.pk).values().get() for k, o in self.objects.items()}
+        for url in self.urls():
+            for method in (self.client.get, self.client.post):
+                with self.subTest(url=url, method=method.__name__):
+                    response = method(url)
+                    refused_early = response.status_code == 204 and '"error"' in response.headers.get("HX-Trigger", "")
+                    self.assertTrue(refused_early or response.status_code in (403, 404, 405), response.status_code)
+        for key, obj in self.objects.items():
+            self.assertEqual(type(obj).objects.filter(pk=obj.pk).values().get(), before[key], key)
+
+    def test_foreign_ids_in_forms_are_rejected(self):
+        self.client.post(reverse("finance:transaction_create"), {
+            "kind": "expense", "account": self.account.pk, "category": self.category.pk,
+            "amount": "5", "description": "leak", "date": "2026-03-01", "status": "posted",
+        })
+        self.assertFalse(FinanceTransaction.objects.filter(description="leak").exists())
+        found = self.client.get(reverse("people:congregant_lookup"), {"q": "Hidden"})
+        self.assertEqual(found.json()["results"], [])
+
+    def test_only_superusers_see_across_parishes(self):
+        self.a.diocese = Diocese.objects.create(name="D")
+        self.a.save()
+        pages = [reverse("core:diocese"), reverse("core:parishes")]
+        for url in pages:
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(pages[1], {"action": "parish", "p-name": "C"}).status_code, 403)
+        self.client.force_login(User.objects.create_superuser("r@x.org", "Pass12345!x", first_name="R", last_name="R"))
+        for url in pages:
+            self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_superuser_adds_parish_and_member(self):
+        self.client.force_login(User.objects.create_superuser("r@x.org", "Pass12345!x", first_name="R", last_name="R"))
+        url = reverse("core:parishes")
+        self.client.post(url, {"action": "parish", "p-name": "C", "p-diocese": "D"})
+        parish = Parish.objects.get(name="C")
+        role = Role.objects.get(name="Secretary", parish=None)
+        data = {"action": "member", "m-parish": parish.pk, "m-email": "n@x.org", "m-first_name": "N", "m-last_name": "M", "m-role": role.pk}
+        self.assertContains(self.client.post(url, data), "Temporary password")
+        user = User.objects.get(email="n@x.org")
+        self.assertEqual((user.parish, user.must_change_password), (parish, True))
+        self.client.post(url, {"action": "remove", "membership": user.memberships.get().pk})
+        self.assertFalse(user.memberships.exists())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_reset_email_is_sent_in_the_parish_name(self):
+        EmailSettings.objects.create(pk=1, host="smtp.x.org", from_email="no-reply@x.org")
+        self.client.logout()
+        self.client.post(reverse("accounts:password_forgot"), {"email": "a@x.org"})
+        self.assertEqual(mail.outbox[0].from_email, "A <no-reply@x.org>")
+
+    def test_overseer_reads_finances_of_own_diocese_only(self):
+        diocese = Diocese.objects.create(name="D")
+        self.a.diocese = diocese
+        self.a.save()
+        bishop = User.objects.create_user("o@x.org", "Pass12345!x", first_name="O", last_name="O")
+        diocese.overseers.add(bishop)
+        self.client.force_login(bishop)
+        for name in ("core:diocese", "finance:dashboard", "finance:transactions", "finance:reports"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+        self.assertEqual(self.client.get(reverse("finance:transaction_create")).status_code, 403)
+        self.client.post(reverse("accounts:switch_parish"), {"parish": self.b.pk})
+        account = reverse("finance:account_edit", args=[self.account.pk])
+        self.assertIn(self.client.get(account).status_code, (403, 404))
+        self.assertNotContains(self.client.get(reverse("finance:transactions")), "B cash")
+
+        self.client.post(reverse("accounts:profile"), {"first_name": "New", "last_name": "O", "phone": ""})
+        bishop.refresh_from_db()
+        self.assertEqual((bishop.first_name, bishop.parish), ("New", None))
+        self.assertFalse(bishop.memberships.exists())
+
+    def test_parish_admin_cannot_manage_an_overseer(self):
+        other = User.objects.create_user(
+            "o@x.org", "Pass12345!x", parish=self.a, role=Role.objects.get(name="Read only"), first_name="O", last_name="O"
+        )
+        Diocese.objects.create(name="D").overseers.add(other)
+        self.assertFalse(self.admin.can_manage(other))
+
+    def test_overseer_reads_records_but_changes_nothing(self):
+        self.b.diocese = Diocese.objects.create(name="E")
+        self.b.save()
+        bishop = User.objects.create_user("e@x.org", "Pass12345!x", first_name="E", last_name="E")
+        self.b.diocese.overseers.add(bishop)
+        self.client.force_login(bishop)
+        for key, name in (("congregant", "people:congregant_detail"), ("family", "people:family_detail"),
+                          ("baptism", "sacraments:baptism_detail"), ("guild", "guilds:detail")):
+            self.assertEqual(self.client.get(reverse(name, args=[self.objects[key].pk])).status_code, 200, name)
+        before = {k: type(o).objects.filter(pk=o.pk).values().get() for k, o in self.objects.items()}
+        for url in self.urls():
+            self.client.post(url)
+        for key, obj in self.objects.items():
+            self.assertEqual(type(obj).objects.filter(pk=obj.pk).values().get(), before[key], key)
+        certificate = reverse("sacraments:certificate", args=["baptism", self.objects["baptism"].pk])
+        self.assertEqual(self.client.get(certificate).status_code, 403)

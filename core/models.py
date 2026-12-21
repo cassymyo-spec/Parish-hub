@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -12,9 +13,20 @@ class SyncModel(models.Model):
         abstract = True
 
 
+class Diocese(SyncModel):
+    name = models.CharField(max_length=120, unique=True)
+    overseers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="dioceses")
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Parish(SyncModel):
     name = models.CharField(max_length=120)
-    diocese = models.CharField(max_length=120, blank=True)
+    diocese = models.ForeignKey(Diocese, null=True, blank=True, on_delete=models.PROTECT, related_name="parishes")
     address = models.CharField(max_length=255, blank=True)
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)

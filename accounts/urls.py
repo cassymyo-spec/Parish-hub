@@ -6,6 +6,7 @@ from . import views
 app_name = "accounts"
 
 urlpatterns = [
+    path("switch-parish/", views.switch_parish, name="switch_parish"),
     path("login/", views.SignInView.as_view(), name="login"),
     path("logout/", views.SignOutView.as_view(), name="logout"),
     path("password/forgot/", views.ForgotPasswordView.as_view(), name="password_forgot"),

@@ -98,7 +98,7 @@ def users_tabs(context, active):
         "active": active,
         "user": user,
         "user_total": visible_users(user).count() if user.can("users.view") else 0,
-        "role_total": Role.objects.count() if user.can("roles.view") else 0,
+        "role_total": Role.available(user.parish).count() if user.can("roles.view") else 0,
     }
 
 

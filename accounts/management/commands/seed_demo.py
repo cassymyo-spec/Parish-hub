@@ -3,7 +3,7 @@ from django.core.management.base import BaseCommand
 from accounts.models import Role, User
 from datetime import date
 
-from core.models import Outstation, Parish
+from core.models import Diocese, Outstation, Parish
 from people.models import Congregant, Family, Section
 from sacraments.models import Baptism, Confirmation, Marriage
 
@@ -23,7 +23,7 @@ class Command(BaseCommand):
     help = "Create a demo parish with sample users."
 
     def handle(self, *args, **opts):
-        parish, _ = Parish.objects.get_or_create(name="St Paul's Parish", defaults={"diocese": "Mutare"})
+        parish, _ = Parish.objects.get_or_create(name="St Paul's Parish", defaults={"diocese": Diocese.objects.get_or_create(name="Mutare")[0]})
         stations = {n: Outstation.objects.get_or_create(parish=parish, name=n)[0] for n in ["Bvirindi", "St Luke", "St Joseph"]}
         for first, last, email, role, title, position, outs in PEOPLE:
             if User.objects.filter(email=email).exists():

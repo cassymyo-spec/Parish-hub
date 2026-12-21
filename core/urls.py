@@ -5,6 +5,8 @@ from . import views
 app_name = "core"
 
 urlpatterns = [
+    path("parishes/", views.parishes, name="parishes"),
+    path("diocese/", views.diocese, name="diocese"),
     path("", views.dashboard, name="dashboard"),
     path("parish/", views.parish_detail, name="parish"),
     path("parish/edit/", views.parish_edit, name="parish_edit"),

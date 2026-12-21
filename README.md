@@ -66,3 +66,13 @@ Accounting note: each cashbook is a receipts-and-payments book for a selected ac
 A planned enhancement is to connect Guilds & Congregants with the Finance module. In a future release, each guild will be able to maintain its own financial records, including contributions, income, expenses and guild-level reports. The parish treasurer will also be able to view consolidated financial information across all guilds from the parish finance workspace.
 
 This is a future capability and is not part of the current guild or Finance implementation.
+
+## Multi-parish
+Each user has a membership per parish (role, locations). Users with several parishes switch from the account menu. Only superusers can see other parishes, add parishes and members (Parishes menu), or open any diocese. Diocese overseers (added from Parishes) get read-only finances, congregants, families, sacraments, guilds and totals for their own diocese.
+
+    python manage.py bootstrap --parish "St Mary's" --email admin@stmarys.org --first-name A --last-name B
+    python manage.py parish_access --email x@y.org --parish "St Mary's" --role Secretary
+    python manage.py parish_access --parish "St Mary's" --diocese Mutare
+    python manage.py createsuperuser
+
+Email settings are for superusers. Shared roles are read only for parishes.

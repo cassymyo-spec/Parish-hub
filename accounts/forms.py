@@ -1,9 +1,11 @@
+from email.utils import formataddr
 from collections import Counter
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.forms import PasswordResetForm as BasePasswordResetForm
 
+from core.mail import saved_settings
 from core.models import Outstation, Parish
 
 from .models import Role, User
@@ -67,6 +69,12 @@ class LoginForm(StyledMixin, AuthenticationForm):
 
 class PasswordResetForm(StyledMixin, BasePasswordResetForm):
     email = forms.EmailField(label="Email", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email, html_email_template_name=None):
+        conf, parish = saved_settings(), context["user"].parish
+        if conf and parish:
+            from_email = formataddr((parish.name, conf.from_email))
+        super().send_mail(subject_template_name, email_template_name, context, from_email, to_email, html_email_template_name)
 
 
 class ResetConfirmForm(StyledMixin, SetPasswordForm):
@@ -149,7 +157,7 @@ class UserForm(StyledMixin, forms.ModelForm):
         )
         self.fields["outstations"].required = False
 
-        assignable = [r.pk for r in Role.objects.all() if actor.can_assign(r)]
+        assignable = [r.pk for r in Role.available(parish) if actor.can_assign(r)]
         roles = Role.objects.filter(pk__in=assignable)
         self.fields["role"].queryset = roles
         self.fields["role"].required = False
@@ -165,10 +173,13 @@ class UserForm(StyledMixin, forms.ModelForm):
             del self.fields["new_role_name"]
             del self.fields["new_role_from"]
 
+        if self.instance.membership:
+            self.initial["outstations"] = list(self.instance.membership.outstations.all())
+
         used = []
         if parish:
             used = (
-                User.objects.filter(parish=parish).exclude(user_type="clergy")
+                User.objects.filter(memberships__parish=parish).exclude(user_type="clergy")
                 .exclude(position="")
                 .values_list("position", flat=True)
             )
@@ -199,7 +210,7 @@ class UserForm(StyledMixin, forms.ModelForm):
 
         new_name = (data.get("new_role_name") or "").strip()
         if new_name:
-            if Role.objects.filter(name__iexact=new_name).exists():
+            if Role.available(self.parish).filter(name__iexact=new_name).exists():
                 self.add_error("new_role_name", "A role with this name already exists.")
             else:
                 template = data.get("new_role_from")
@@ -219,13 +230,18 @@ class UserForm(StyledMixin, forms.ModelForm):
                 self.add_error(None, "This is the only active Parish Admin. Assign another admin first.")
         return data
 
+    def _save_m2m(self):
+        super()._save_m2m()
+        for membership in self.instance.memberships.filter(parish=self.instance.parish):
+            membership.outstations.set(self.cleaned_data["outstations"])
+
     def save(self, commit=True):
         user = super().save(commit=False)
         if not user.parish_id:
             user.parish = self.parish
         if self._new_role:
             name, codes = self._new_role
-            self.created_role = Role.objects.create(name=name, permissions=codes)
+            self.created_role = Role.objects.create(parish=self.parish, name=name, permissions=codes)
             user.role = self.created_role
         if commit:
             user.save()
@@ -270,11 +286,18 @@ class RoleForm(StyledMixin, forms.ModelForm):
             role.save()
         return role
 
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        parish = self.instance.parish if self.instance.parish_id else self.actor.parish
+        if Role.available(parish).filter(name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("A role with this name already exists.")
+        return name
+
 
 class ParishForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Parish
-        fields = ["name", "diocese", "address", "phone", "email"]
+        fields = ["name", "address", "phone", "email"]
 
 
 class OutstationForm(StyledMixin, forms.ModelForm):

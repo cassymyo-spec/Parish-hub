@@ -32,7 +32,7 @@ from .models import ActivityLog, Role, User
 from .permissions import MODULES, OPS, forbidden, is_htmx, module_ops, require, toast_header
 from .tokens import reset_token_generator
 from . import throttle
-from .services import current_parish, is_last_admin, record, temp_password, visible_users
+from .services import bind_all, current_parish, is_last_admin, member_ids, record, temp_password, visible_users
 
 logger = logging.getLogger(__name__)
 
@@ -185,13 +185,13 @@ def filtered_users(request):
         qs = qs.filter(user_type="staff")
     role = parse_uuid(request.GET.get("role"))
     if role:
-        qs = qs.filter(role_id=role)
+        qs = qs.filter(pk__in=member_ids(request.user.parish, role_id=role))
     station = parse_uuid(request.GET.get("station"))
-    unrestricted = Q(outstations__isnull=True, main_church_access=False)
-    if request.GET.get("station") == "main":
-        qs = qs.filter(Q(main_church_access=True) | unrestricted).distinct()
-    elif station:
-        qs = qs.filter(Q(outstations__id=station) | unrestricted).distinct()
+    place = request.GET.get("station")
+    if place == "main" or station:
+        everywhere = member_ids(request.user.parish, outstations__isnull=True, main_church_access=False)
+        chosen = {"main_church_access": True} if place == "main" else {"outstations__id": station}
+        qs = qs.filter(Q(pk__in=member_ids(request.user.parish, **chosen)) | Q(pk__in=everywhere))
     status = request.GET.get("status", "")
     if status == "active":
         qs = qs.filter(is_active=True)
@@ -204,6 +204,7 @@ def filtered_users(request):
 def user_list(request):
     parish = current_parish(request.user)
     page = Paginator(filtered_users(request), PAGE_SIZE).get_page(request.GET.get("page"))
+    bind_all(page.object_list, parish)
     stats = visible_users(request.user).aggregate(
         total=Count("pk"),
         clergy=Count("pk", filter=Q(user_type="clergy")),
@@ -215,7 +216,7 @@ def user_list(request):
         "page": page,
         "stats": stats,
         "filters": request.GET,
-        "roles": Role.objects.all(),
+        "roles": Role.available(parish),
         "stations": Outstation.objects.filter(parish=parish) if parish else [],
         "parish": parish,
     }
@@ -225,7 +226,8 @@ def user_list(request):
 
 
 def get_user(request, pk):
-    return get_object_or_404(visible_users(request.user), pk=pk)
+    user = get_object_or_404(visible_users(request.user), pk=pk)
+    return bind_all([user], request.user.parish)[0]
 
 
 @require("users.view")
@@ -367,7 +369,9 @@ def role_matrix(selected, locked):
 
 @require("roles.view")
 def role_list(request):
-    roles = Role.objects.annotate(user_count=Count("users")).order_by("-grants_all", "name")
+    roles = Role.available(request.user.parish).annotate(
+        user_count=Count("memberships", filter=Q(memberships__parish=request.user.parish))
+    ).order_by("-grants_all", "name")
     return render(request, "roles/list.html", {"roles": roles})
 
 
@@ -385,6 +389,7 @@ def role_form_response(request, form, title, action, role=None):
 def role_create(request):
     form = RoleForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
+        form.instance.parish = request.user.parish
         role = form.save()
         record(request.user, "created", "Role", role.name)
         return done(f"{role.name} created.", refreshRoles={})
@@ -393,7 +398,9 @@ def role_create(request):
 
 @require("roles.edit")
 def role_edit(request, pk):
-    role = get_object_or_404(Role, pk=pk)
+    role = get_object_or_404(Role.available(request.user.parish), pk=pk)
+    if role.parish_id is None and not request.user.is_superuser:
+        return fail("Shared roles are managed by the platform. Create a parish role instead.")
     form = RoleForm(request.POST or None, instance=role, actor=request.user)
     if request.method == "POST" and form.is_valid():
         role = form.save()
@@ -404,7 +411,9 @@ def role_edit(request, pk):
 
 @require("roles.delete")
 def role_delete(request, pk):
-    role = get_object_or_404(Role.objects.annotate(user_count=Count("users")), pk=pk)
+    role = get_object_or_404(Role.available(request.user.parish).annotate(user_count=Count("memberships")), pk=pk)
+    if role.parish_id is None and not request.user.is_superuser:
+        return fail("Shared roles cannot be deleted.")
     if role.is_system:
         return fail("System roles cannot be deleted.")
     if request.method == "POST":
@@ -420,7 +429,7 @@ def role_delete(request, pk):
 @require("logs.view")
 def log_list(request):
     qs = ActivityLog.objects.select_related("actor")
-    if not request.user.is_superuser:
+    if request.user.parish_id or not request.user.is_superuser:
         qs = qs.filter(parish=request.user.parish)
     action = request.GET.get("action", "")
     if action in dict(ActivityLog.ACTIONS):
@@ -430,3 +439,14 @@ def log_list(request):
     if is_htmx(request) and request.headers.get("HX-Target") == "log-list":
         return render(request, "logs/_list.html", ctx)
     return render(request, "logs/list.html", ctx)
+
+
+@login_required
+def switch_parish(request):
+    if request.method == "POST":
+        chosen = parse_uuid(request.POST.get("parish"))
+        if any(p.pk == chosen for p in request.user.parish_choices):
+            request.session["parish_id"] = str(chosen)
+            if request.POST.get("to") == "finance":
+                return redirect("finance:dashboard")
+    return redirect("core:dashboard")
