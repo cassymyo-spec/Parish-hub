@@ -92,3 +92,7 @@ Each user has a membership per parish (role, locations). Users with several pari
     python manage.py createsuperuser
 
 Email settings are for superusers. Shared roles are read only for parishes.
+
+## Leadership and governance
+
+Parish Hub includes a Leadership and Governance module for committees at Diocese, Deanery, Parish and Outstation level. It supports chairman, vice chairman, secretary, vice secretary, treasurer and multiple committee members. The default tenure is four years and can be changed in Settings → Governance. See `documentation/LEADERSHIP-GOVERNANCE.md` for the data model, lifecycle, permissions and deployment notes.

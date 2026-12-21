@@ -14,6 +14,7 @@ MODULES = [
     ("certificates", "Certificates"),
     ("finance", "Finance"),
     ("guilds", "Guilds"),
+    ("governance", "Leadership and governance"),
     ("reports", "Reports"),
     ("logs", "Activity log"),
     ("settings", "Settings"),
@@ -38,7 +39,7 @@ CODE_LABELS = {f"{m}.{op}": f"{ml} {opl.lower()}" for m, ml in MODULES for op, o
 
 
 OVERSIGHT_CODES = {
-    f"{m}.view" for m in ("finance", "reports", "parish", "congregants", "families", "sacraments", "guilds")
+    f"{m}.view" for m in ("finance", "reports", "parish", "congregants", "families", "sacraments", "guilds", "governance")
 }
 
 
@@ -64,23 +65,23 @@ DEFAULT_ROLES = [
     {
         "name": "Secretary",
         "description": "Maintains congregant records, sacraments and certificates.",
-        "permissions": grant(_records, ["view", "create", "edit"]) | {"users.view", "reports.view", "parish.view"},
+        "permissions": grant(_records, ["view", "create", "edit"]) | {"users.view", "reports.view", "parish.view", "governance.view"},
     },
     {
         "name": "Treasurer",
         "description": "Records and reviews parish finances.",
-        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view"},
+        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view", "governance.view"},
     },
     {
         "name": "Outstation Leader",
         "description": "Manages congregant and family records for assigned outstations.",
         "permissions": grant(["congregants", "families", "guilds"], ["view", "create", "edit"])
-        | {"sacraments.view", "certificates.view", "parish.view"},
+        | {"sacraments.view", "certificates.view", "parish.view", "governance.view"},
     },
     {
         "name": "Read only",
         "description": "Can view records and reports. Cannot change anything.",
-        "permissions": grant(_records, ["view"]) | {"reports.view", "parish.view"},
+        "permissions": grant(_records, ["view"]) | {"reports.view", "parish.view", "governance.view"},
     },
 ]
 

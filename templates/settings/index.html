@@ -3,8 +3,8 @@
 {% block title %}Settings · Parish Hub{% endblock %}
 {% block content %}
 <div id="settings-body" class="stack" hx-get="{% url 'core:settings' %}" hx-trigger="refreshSettings from:body" hx-select="#settings-body" hx-target="#settings-body" hx-swap="outerHTML">
-  <div class="page-head" style="margin-bottom:0"><div><h1>Settings</h1><p>Configure how Parish Hub sends email.</p></div></div>
-  <nav class="tabs" aria-label="Settings section"><a href="{% url 'core:settings' %}" class="on" aria-current="page">{% icon "mail" 16 %}Email</a></nav>
+  <div class="page-head" style="margin-bottom:0"><div><h1>Settings</h1><p>Configure email delivery and organisational governance policies.</p></div></div>
+  <nav class="tabs" aria-label="Settings section"><a href="{% url 'core:settings' %}" class="on" aria-current="page">{% icon "mail" 16 %}Email</a><span class="tab-label">{% icon "calendar-clock" 16 %}Governance</span></nav>
   <div class="card pad" style="max-width:640px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px">
       <div><b>Outgoing email</b><p class="hint" style="margin:2px 0 0">Used for password reset links and notifications.</p></div>
@@ -28,6 +28,18 @@
       {% if conf.is_configured %}<button class="btn btn-secondary" type="button" hx-post="{% url 'core:settings_test_email' %}" hx-swap="none">{% icon "mail" 16 %}Send test email</button>{% endif %}
     </div>
     {% endif %}
+  </div>
+
+  <div class="card pad" style="max-width:640px">
+    <div style="margin-bottom:14px"><b>Leadership tenure</b><p class="hint" style="margin:2px 0 0">Set the standard term length for newly created leadership committees at every organisational level.</p></div>
+    <dl class="kv"><dt>Current standard</dt><dd>{{ governance_settings.tenure_years }} years</dd></dl>
+    {% if can_edit %}
+    <form method="post" action="{% url 'core:settings_governance_edit' %}">{% csrf_token %}
+      <div class="field">{{ governance_form.tenure_years.label_tag }}{{ governance_form.tenure_years }}{% if governance_form.tenure_years.help_text %}<small class="hint">{{ governance_form.tenure_years.help_text }}</small>{% endif %}{{ governance_form.tenure_years.errors }}</div>
+      <div class="actions-row"><button class="btn btn-primary" type="submit">{% icon "save" 16 %}Save tenure policy</button></div>
+    </form>
+    {% endif %}
+    <p class="hint" style="margin:12px 0 0">Changing this setting affects new committees only. Existing committees retain their original term dates and tenure length.</p>
   </div>
 </div>
 {% endblock %}

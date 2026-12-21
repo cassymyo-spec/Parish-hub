@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Add appointment · Parish Hub{% endblock %}
+{% block content %}<div class="page-head"><div><h1>Add leadership appointment</h1><p>{{ committee.name }} · {{ committee.scope_label }}</p></div></div><form method="post" class="card pad" style="max-width:720px">{% csrf_token %}{{ form.as_p }}<div class="form-actions"><a class="btn btn-secondary" href="{% url 'governance:list' %}">Cancel</a><button class="btn btn-primary" type="submit">Save appointment</button></div></form>{% endblock %}

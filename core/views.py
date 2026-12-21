@@ -244,7 +244,32 @@ def outstation_delete(request, pk):
 @require("settings.view")
 def settings_page(request):
     from access_control.policies import has_permission
-    return render(request, "settings/index.html", {"conf": EmailSettings.load(), "can_edit": has_permission(request.user, "settings.edit")})
+    from governance.forms import GovernanceSettingsForm
+    from governance.models import GovernanceSettings
+    governance_settings = GovernanceSettings.load()
+    return render(request, "settings/index.html", {
+        "conf": EmailSettings.load(),
+        "can_edit": has_permission(request.user, "settings.edit"),
+        "governance_settings": governance_settings,
+        "governance_form": GovernanceSettingsForm(instance=governance_settings),
+    })
+
+
+@require("settings.edit")
+def settings_governance_edit(request):
+    from governance.forms import GovernanceSettingsForm
+    from governance.models import GovernanceSettings
+    if request.method != "POST":
+        return forbidden(request)
+    settings_obj = GovernanceSettings.load()
+    form = GovernanceSettingsForm(request.POST, instance=settings_obj)
+    if form.is_valid():
+        form.save()
+        record(request.user, "updated", "Settings", "Leadership tenure policy")
+        messages.success(request, "Leadership tenure settings saved.")
+    else:
+        messages.error(request, "Please enter a valid tenure between 1 and 12 years.")
+    return redirect("core:settings")
 
 
 @require("settings.edit")
