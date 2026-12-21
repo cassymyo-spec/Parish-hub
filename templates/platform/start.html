@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Start · Parish Hub{% endblock %}
+{% block content %}
+<div class="start">
+  <h1>Where would you like to go, {{ user.first_name }}?</h1>
+  <div class="tiles">
+    <a class="card tile" href="{% url 'core:parishes' %}"><i>{% icon "church" 22 %}</i><b>Parishes</b><span>Add parishes and members</span></a>
+    <a class="card tile" href="{% url 'core:overseers' %}"><i>{% icon "shield-check" 22 %}</i><b>Overseers</b><span>Give diocese access</span></a>
+    <a class="card tile" href="{% url 'core:diocese' %}"><i>{% icon "wallet" 22 %}</i><b>Diocese overview</b><span>Totals and finances</span></a>
+    <a class="card tile" href="{% url 'core:settings' %}"><i>{% icon "mail" 22 %}</i><b>Email settings</b><span>Mail server and sender</span></a>
+  </div>
+  <div class="start-head"><h2>Open a parish</h2>
+    <button class="btn btn-primary" hx-get="{% url 'core:parish_new' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add parish</button></div>
+  <div class="card rows">
+    {% for parish in parishes %}
+    <div class="row"><span class="avatar">{{ parish.name|slice:":1" }}</span>
+      <div class="grow"><b>{{ parish.name }}</b><span>{{ parish.diocese|default:"No diocese" }}</span></div>
+      {% include "platform/_open.html" %}</div>
+    {% empty %}<div class="empty"><b>No parishes yet</b>Add your first parish to begin.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

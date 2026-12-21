@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Diocese overseers · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Diocese overseers</h1><p>Read-only access to every parish in a diocese.</p></div>
+  <button class="btn btn-primary" hx-get="{% url 'core:overseer_add' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add overseer</button></div>
+{% include "platform/_tabs.html" %}
+{% for d in dioceses %}
+<h2 class="group">{{ d.name }} <span>{{ d.parishes.all|length }} parish{{ d.parishes.all|length|pluralize:"es" }}</span></h2>
+<div class="card rows">
+  {% for o in d.overseers.all %}
+  <div class="row"><span class="avatar">{{ o.initials }}</span>
+    <div class="grow"><b>{{ o.full_name }}</b><span>{{ o.email }}</span></div>
+    <button class="btn btn-ghost btn-icon" aria-label="Remove {{ o.full_name }}" hx-get="{% url 'core:overseer_remove' o.pk %}?diocese={{ d.pk }}" hx-target="#modal-root">{% icon "trash" 16 %}</button></div>
+  {% empty %}<div class="empty"><b>No overseer yet</b>Add the bishop or diocese treasurer.</div>{% endfor %}
+</div>
+{% empty %}<div class="card empty"><b>No dioceses yet</b>Set a diocese on a parish first.</div>{% endfor %}
+{% endblock %}

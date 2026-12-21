@@ -1,0 +1,9 @@
+{% extends "partials/modal.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body form" method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#modal-root" novalidate>
+  {% csrf_token %}
+  {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button type="submit" class="btn btn-primary">{{ button }}</button></div>
+</form>
+{% endblock %}

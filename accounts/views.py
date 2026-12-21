@@ -70,6 +70,8 @@ class SignInView(LoginView):
     def get_success_url(self):
         if self.request.user.must_change_password:
             return reverse("accounts:password_change")
+        if self.request.user.is_superuser and not self.get_redirect_url():
+            return reverse("core:start")
         return super().get_success_url()
 
     def form_valid(self, form):
@@ -151,6 +153,8 @@ class ChangePasswordView(PasswordChangeView):
             user.must_change_password = False
             user.save(update_fields=["must_change_password"])
         record(user, "password_reset", "User", user.full_name, "Changed own password")
+        if user.is_superuser:
+            response["Location"] = reverse("core:start")
         messages.success(self.request, "Password updated.")
         return response
 

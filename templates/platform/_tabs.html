@@ -1,0 +1,4 @@
+<nav class="ptabs">
+  <a href="{% url 'core:parishes' %}" {% if tab == "parishes" %}aria-current="page"{% endif %}>Parishes</a>
+  <a href="{% url 'core:overseers' %}" {% if tab == "overseers" %}aria-current="page"{% endif %}>Diocese overseers</a>
+</nav>

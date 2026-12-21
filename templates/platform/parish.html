@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ parish.name }} · Parish Hub{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'core:parishes' %}">{% icon "chevron-left" 16 %}Parishes</a>
+<div class="page-head"><div><h1>{{ parish.name }}</h1><p>{{ parish.diocese|default:"No diocese" }}</p></div>
+  <div class="actions">
+    <button class="btn btn-secondary" hx-get="{% url 'core:parish_change' parish.pk %}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</button>
+    <button class="btn btn-primary" hx-get="{% url 'core:parish_member_add' parish.pk %}" hx-target="#modal-root">{% icon "plus" 16 %}Add member</button>
+  </div></div>
+<div class="card rows">
+  {% for m in members %}
+  <div class="row"><span class="avatar">{{ m.user.initials }}</span>
+    <div class="grow"><b>{{ m.user.full_name }}</b><span>{{ m.user.email }}</span></div>
+    <span class="badge badge-blue">{{ m.role.name|default:"No role" }}</span>
+    <button class="btn btn-ghost btn-icon" aria-label="Remove {{ m.user.full_name }}" hx-get="{% url 'core:parishmember_remove' m.pk %}" hx-target="#modal-root">{% icon "trash" 16 %}</button></div>
+  {% empty %}<div class="empty"><b>No members yet</b>Add the parish admin first.</div>{% endfor %}
+</div>
+{% endblock %}

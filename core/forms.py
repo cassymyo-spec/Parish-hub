@@ -11,9 +11,13 @@ class NewParishForm(StyledMixin, forms.Form):
     name = forms.CharField(label="Parish name", max_length=120)
     diocese = forms.CharField(max_length=120, required=False)
 
+    def __init__(self, *args, instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance = instance
+
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
-        if Parish.objects.filter(name__iexact=name).exists():
+        if Parish.objects.filter(name__iexact=name).exclude(pk=getattr(self.instance, "pk", None)).exists():
             raise forms.ValidationError("That parish already exists.")
         return name
 
@@ -37,16 +41,12 @@ class OverseerForm(AccountForm):
 
 
 class MemberForm(AccountForm):
-    parish = forms.ModelChoiceField(Parish.objects.filter(is_active=True))
-    role = forms.ModelChoiceField(Role.objects.all())
-    field_order = ["parish", "email", "first_name", "last_name", "role"]
+    role = forms.ModelChoiceField(Role.objects.none())
 
-    def clean(self):
-        data = super().clean()
-        role = data.get("role")
-        if role and role.parish_id and role.parish != data.get("parish"):
-            self.add_error("role", "That role belongs to another parish.")
-        return data
+    def __init__(self, *args, parish, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["role"].queryset = Role.available(parish)
+        self.fields["role"].empty_label = "Choose a role"
 
 
 class EmailSettingsForm(StyledMixin, forms.ModelForm):

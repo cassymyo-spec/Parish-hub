@@ -35,6 +35,7 @@ class IsolationTests(TestCase):
         guild = Guild.objects.create(parish=b, name="B guild")
         cls.person, cls.account, cls.category = person, account, category
         cls.objects = {
+            "parish": b,
             "role": Role.objects.create(name="B role", parish=b),
             "user": User.objects.create_user("b@x.org", "Pass12345!x", parish=b, role=role, first_name="B", last_name="B"),
             "outstation": Outstation.objects.create(parish=b, name="B station"),
@@ -54,6 +55,8 @@ class IsolationTests(TestCase):
                 parish=b, groom_name="G", bride_name="H", date=date(2026, 1, 1), place="B", minister="B"
             ),
         }
+        cls.objects["parishmember"] = cls.objects["user"].memberships.get()
+        cls.objects["overseer"] = cls.objects["user"]
 
     def setUp(self):
         self.client.force_login(self.admin)
@@ -97,22 +100,28 @@ class IsolationTests(TestCase):
         pages = [reverse("core:diocese"), reverse("core:parishes")]
         for url in pages:
             self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertEqual(self.client.post(pages[1], {"action": "parish", "p-name": "C"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("core:parish_new"), {"name": "C"}).status_code, 403)
         self.client.force_login(User.objects.create_superuser("r@x.org", "Pass12345!x", first_name="R", last_name="R"))
         for url in pages:
             self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_superuser_adds_parish_and_member(self):
-        self.client.force_login(User.objects.create_superuser("r@x.org", "Pass12345!x", first_name="R", last_name="R"))
-        url = reverse("core:parishes")
-        self.client.post(url, {"action": "parish", "p-name": "C", "p-diocese": "D"})
+        boss = User.objects.create_superuser("r@x.org", "Pass12345!x", first_name="R", last_name="R")
+        response = self.client.post(reverse("accounts:login"), {"username": "r@x.org", "password": "Pass12345!x"})
+        self.client.logout()
+        response = self.client.post(reverse("accounts:login"), {"username": "r@x.org", "password": "Pass12345!x"})
+        self.assertRedirects(response, reverse("core:start"))
+        self.client.post(reverse("core:parish_new"), {"name": "C", "diocese": "D"})
         parish = Parish.objects.get(name="C")
         role = Role.objects.get(name="Secretary", parish=None)
-        data = {"action": "member", "m-parish": parish.pk, "m-email": "n@x.org", "m-first_name": "N", "m-last_name": "M", "m-role": role.pk}
-        self.assertContains(self.client.post(url, data), "Temporary password")
+        data = {"email": "n@x.org", "first_name": "N", "last_name": "M", "role": role.pk}
+        self.assertContains(self.client.post(reverse("core:parish_member_add", args=[parish.pk]), data), "Account created")
         user = User.objects.get(email="n@x.org")
         self.assertEqual((user.parish, user.must_change_password), (parish, True))
-        self.client.post(url, {"action": "remove", "membership": user.memberships.get().pk})
+        for url in ("core:start", "core:parishes", "core:overseers"):
+            self.assertEqual(self.client.get(reverse(url)).status_code, 200)
+        self.assertContains(self.client.get(reverse("core:parish_manage", args=[parish.pk])), "n@x.org")
+        self.client.post(reverse("core:parishmember_remove", args=[user.memberships.get().pk]))
         self.assertFalse(user.memberships.exists())
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")

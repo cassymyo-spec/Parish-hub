@@ -1,0 +1,4 @@
+{% load ui %}<form method="post" action="{% url 'accounts:switch_parish' %}" data-logout>
+  {% csrf_token %}<input type="hidden" name="parish" value="{{ parish.pk }}">
+  <button class="btn btn-secondary btn-sm" type="submit">Open</button>
+</form>

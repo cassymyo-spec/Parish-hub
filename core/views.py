@@ -1,5 +1,6 @@
 import json
 import calendar
+from functools import wraps
 from datetime import date, timedelta
 
 from django.contrib import messages
@@ -11,6 +12,7 @@ from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
@@ -313,78 +315,142 @@ def new_account(data):
     return user, password
 
 
-@login_required
+def superuser_only(view):
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        return view(request, *args, **kwargs) if request.user.is_superuser else forbidden(request)
+
+    return wrapped
+
+
+def parish_cards():
+    return Parish.objects.select_related("diocese").annotate(
+        member_total=Count("memberships", distinct=True),
+        station_total=Count("outstations", distinct=True),
+        people_total=Count("congregants", distinct=True),
+    )
+
+
+def go(request, url, message):
+    messages.success(request, message)
+    return HttpResponse(status=204, headers={"HX-Redirect": url}) if is_htmx(request) else redirect(url)
+
+
+def modal(request, form, title, button, done=None):
+    return render(request, "platform/_form.html", {"form": form, "title": title, "button": button, "done": done})
+
+
+@superuser_only
+def start(request):
+    return render(request, "platform/start.html", {"parishes": parish_cards().filter(is_active=True)})
+
+
+@superuser_only
 def parishes(request):
-    if not request.user.is_superuser:
-        return forbidden(request)
-    action = request.POST.get("action")
-    parish_form = NewParishForm(request.POST if action == "parish" else None, prefix="p")
-    member_form = MemberForm(request.POST if action == "member" else None, prefix="m")
-    overseer_form = OverseerForm(request.POST if action == "overseer" else None, prefix="o")
-    password = None
+    return render(request, "platform/parishes.html", {"parishes": parish_cards(), "tab": "parishes"})
 
-    if action == "parish" and parish_form.is_valid():
-        name = parish_form.cleaned_data["diocese"].strip()
-        diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
-        parish = Parish.objects.create(name=parish_form.cleaned_data["name"], diocese=diocese)
-        record(request.user, "created", "Parish", parish.name, parish=parish)
-        messages.success(request, f"{parish.name} added.")
-        return redirect("core:parishes")
 
-    if action == "member" and member_form.is_valid():
-        data = member_form.cleaned_data
-        user = data["user"]
+def save_parish(request, form, parish):
+    name = form.cleaned_data["diocese"].strip()
+    parish.name = form.cleaned_data["name"]
+    parish.diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
+    parish.save()
+    record(request.user, "updated", "Parish", parish.name, parish=parish)
+    return go(request, reverse("core:parish_manage", args=[parish.pk]), f"{parish.name} saved.")
+
+
+@superuser_only
+def parish_new(request):
+    form = NewParishForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        return save_parish(request, form, Parish())
+    return modal(request, form, "Add parish", "Add parish")
+
+
+@superuser_only
+def parish_change(request, pk):
+    parish = get_object_or_404(Parish, pk=pk)
+    initial = {"name": parish.name, "diocese": parish.diocese.name if parish.diocese else ""}
+    form = NewParishForm(request.POST or None, initial=initial, instance=parish)
+    if request.method == "POST" and form.is_valid():
+        return save_parish(request, form, parish)
+    return modal(request, form, "Edit parish", "Save parish")
+
+
+@superuser_only
+def parish_manage(request, pk):
+    parish = get_object_or_404(parish_cards(), pk=pk)
+    members = parish.memberships.select_related("user", "role").order_by("user__first_name")
+    return render(request, "platform/parish.html", {"parish": parish, "members": members})
+
+
+@superuser_only
+def member_add(request, pk):
+    parish = get_object_or_404(Parish, pk=pk)
+    form = MemberForm(request.POST or None, parish=parish)
+    url = reverse("core:parish_manage", args=[parish.pk])
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
         with transaction.atomic():
+            user, password = data["user"], None
             if user is None:
                 user, password = new_account(data)
             ParishMembership.objects.update_or_create(
-                user=user, parish=data["parish"], defaults={"role": data["role"], "is_active": True}
+                user=user, parish=parish, defaults={"role": data["role"], "is_active": True}
             )
-        record(request.user, "created", "Member", user.full_name, parish=data["parish"])
-        if password is None:
-            messages.success(request, f"{user.full_name} added to {data['parish']}.")
-            return redirect("core:parishes")
-        member_form = MemberForm(prefix="m")
+        record(request.user, "created", "Member", user.full_name, parish=parish)
+        if password:
+            return render(request, "platform/_password.html", {"person": user, "password": password, "url": url})
+        return go(request, url, f"{user.full_name} added.")
+    return modal(request, form, f"Add member to {parish.name}", "Add member")
 
-    if action == "overseer" and overseer_form.is_valid():
-        data = overseer_form.cleaned_data
+
+def confirm(request, title, text):
+    return render(request, "platform/_confirm.html", {"title": title, "text": text, "action": request.get_full_path()})
+
+
+@superuser_only
+def parishmember_remove(request, pk):
+    membership = get_object_or_404(ParishMembership.objects.select_related("user", "parish"), pk=pk)
+    name, parish = membership.user.full_name, membership.parish
+    if request.method == "POST":
+        record(request.user, "deleted", "Member", name, parish=parish)
+        membership.delete()
+        return go(request, reverse("core:parish_manage", args=[parish.pk]), f"{name} removed.")
+    return confirm(request, "Remove member", f"{name} will lose access to {parish.name}.")
+
+
+@superuser_only
+def overseers(request):
+    dioceses = Diocese.objects.prefetch_related("overseers", "parishes")
+    return render(request, "platform/overseers.html", {"dioceses": dioceses, "tab": "overseers"})
+
+
+@superuser_only
+def overseer_add(request):
+    form = OverseerForm(request.POST or None)
+    url = reverse("core:overseers")
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
         with transaction.atomic():
             user, password = data["user"], None
             if user is None:
                 user, password = new_account(data)
             data["diocese"].overseers.add(user)
         record(request.user, "created", "Overseer", user.full_name, data["diocese"].name)
-        if password is None:
-            messages.success(request, f"{user.full_name} now oversees {data['diocese']}.")
-            return redirect("core:parishes")
-        overseer_form = OverseerForm(prefix="o")
+        if password:
+            return render(request, "platform/_password.html", {"person": user, "password": password, "url": url})
+        return go(request, url, f"{user.full_name} added.")
+    return modal(request, form, "Add overseer", "Add overseer")
 
-    if action == "remove_overseer":
-        diocese = get_object_or_404(Diocese, pk=parse_uuid(request.POST.get("diocese")))
-        user = get_object_or_404(diocese.overseers, pk=parse_uuid(request.POST.get("user")))
+
+@superuser_only
+def overseer_remove(request, pk):
+    diocese = get_object_or_404(Diocese, pk=parse_uuid(request.GET.get("diocese")))
+    user = get_object_or_404(diocese.overseers, pk=pk)
+    if request.method == "POST":
         diocese.overseers.remove(user)
         record(request.user, "deleted", "Overseer", user.full_name, diocese.name)
-        messages.success(request, "Overseer removed.")
-        return redirect("core:parishes")
-
-    if action == "diocese":
-        parish = get_object_or_404(Parish, pk=parse_uuid(request.POST.get("parish")))
-        name = request.POST.get("diocese", "").strip()[:120]
-        parish.diocese = Diocese.objects.get_or_create(name=name)[0] if name else None
-        parish.save(update_fields=["diocese", "updated_at"])
-        record(request.user, "updated", "Parish", parish.name, "Diocese changed", parish=parish)
-        messages.success(request, "Diocese saved.")
-        return redirect("core:parishes")
-
-    if action == "remove":
-        membership = get_object_or_404(ParishMembership, pk=parse_uuid(request.POST.get("membership")))
-        record(request.user, "deleted", "Member", membership.user.full_name, parish=membership.parish)
-        membership.delete()
-        messages.success(request, "Member removed.")
-        return redirect("core:parishes")
-
-    rows = Parish.objects.select_related("diocese").prefetch_related("memberships__user", "memberships__role")
-    return render(request, "parishes.html", {
-        "parishes": rows, "parish_form": parish_form, "member_form": member_form, "password": password,
-        "overseer_form": overseer_form, "dioceses": Diocese.objects.prefetch_related("overseers"),
-    })
+        return go(request, reverse("core:overseers"), f"{user.full_name} removed.")
+    return confirm(request, "Remove overseer", f"{user.full_name} will no longer see {diocese.name} parishes.")

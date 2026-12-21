@@ -5,7 +5,16 @@ from . import views
 app_name = "core"
 
 urlpatterns = [
+    path("start/", views.start, name="start"),
     path("parishes/", views.parishes, name="parishes"),
+    path("parishes/new/", views.parish_new, name="parish_new"),
+    path("parishes/<uuid:pk>/", views.parish_manage, name="parish_manage"),
+    path("parishes/<uuid:pk>/change/", views.parish_change, name="parish_change"),
+    path("parishes/<uuid:pk>/members/new/", views.member_add, name="parish_member_add"),
+    path("parishes/members/<uuid:pk>/remove/", views.parishmember_remove, name="parishmember_remove"),
+    path("parishes/overseers/", views.overseers, name="overseers"),
+    path("parishes/overseers/new/", views.overseer_add, name="overseer_add"),
+    path("parishes/overseers/<uuid:pk>/remove/", views.overseer_remove, name="overseer_remove"),
     path("diocese/", views.diocese, name="diocese"),
     path("", views.dashboard, name="dashboard"),
     path("parish/", views.parish_detail, name="parish"),

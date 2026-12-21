@@ -31,14 +31,17 @@ def shell(request):
             continue
         prefix = name.split("_")[0]
         active = current == name or (name != "core:dashboard" and section == prefix)
+        if name == "core:parish":
+            active = current in ("core:parish", "core:parish_edit")
         if ns:
             active = app == ns[0]
         if name == "accounts:user_list" and section == "accounts:role":
             active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})
     if user.is_superuser or user.dioceses.exists():
-        items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "church", "active": current == "core:diocese"})
+        items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "landmark", "active": current == "core:diocese"})
     if user.is_superuser:
-        items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "church", "active": current == "core:parishes"})
+        items.insert(1, {"url": reverse("core:parishes"), "label": "Parishes", "icon": "layers", "active": current.startswith(("core:parish_", "core:parishes", "core:overseer"))})
+        items.insert(0, {"url": reverse("core:start"), "label": "Start", "icon": "home", "active": current == "core:start"})
     flash = [{"message": str(m.message), "type": m.level_tag or "info"} for m in get_messages(request)]
     return {"nav_items": items, "current_parish": current_parish(user), "flash": flash}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Parishes · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Parishes</h1><p>Every parish on this system.</p></div>
+  <button class="btn btn-primary" hx-get="{% url 'core:parish_new' %}" hx-target="#modal-root">{% icon "plus" 16 %}Add parish</button></div>
+{% include "platform/_tabs.html" %}
+<div class="cards">
+  {% for parish in parishes %}
+  <article class="card pcard">
+    <div><h2>{{ parish.name }}</h2><p>{{ parish.diocese|default:"No diocese" }}</p></div>
+    <dl><div><dt>Members</dt><dd>{{ parish.member_total }}</dd></div><div><dt>Outstations</dt><dd>{{ parish.station_total }}</dd></div><div><dt>Congregants</dt><dd>{{ parish.people_total }}</dd></div></dl>
+    <div class="actions"><a class="btn btn-primary btn-sm" href="{% url 'core:parish_manage' parish.pk %}">Manage</a>{% include "platform/_open.html" %}</div>
+  </article>
+  {% empty %}<div class="card empty"><b>No parishes yet</b>Add your first parish to begin.</div>{% endfor %}
+</div>
+{% endblock %}

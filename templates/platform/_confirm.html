@@ -1,0 +1,9 @@
+{% extends "partials/modal.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<form class="modal-body" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#modal-root">
+  {% csrf_token %}
+  <p>{{ text }}</p>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div>
+</form>
+{% endblock %}
