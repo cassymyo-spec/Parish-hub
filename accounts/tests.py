@@ -27,6 +27,10 @@ class Base(TestCase):
         self.luke = Outstation.objects.create(parish=self.parish, name="St Luke")
         self.foreign = Outstation.objects.create(parish=self.other_parish, name="Elsewhere")
         self.admin = make_user("admin@x.org", "Parish Admin", self.parish, user_type="clergy", clergy_title="parish_priest")
+        # These tests need a limited user who can see Users; the default Secretary cannot.
+        office = Role.objects.get(name="Secretary", parish=None)
+        office.permissions = sorted(office.codes | {"users.view"})
+        office.save()
         self.secretary = make_user("sec@x.org", "Secretary", self.parish, position="Secretary")
         self.outsider = make_user("out@x.org", "Parish Admin", self.other_parish)
 
@@ -437,7 +441,7 @@ class PermissionTests(Base):
         self.assertNotIn(reverse("accounts:role_list"), html)
 
     def test_cannot_assign_role_above_own(self):
-        treasurer = make_user("tre@x.org", "Treasurer", self.parish)
+        treasurer = make_user("tre@x.org", "Parish Treasurer", self.parish)
         role = Role.objects.get(name="Parish Priest")
         self.assertFalse(treasurer.can_assign(role))
         self.assertTrue(self.admin.can_assign(role))
@@ -509,7 +513,7 @@ class RoleTests(Base):
 
     def test_default_roles_seeded(self):
         names = set(Role.objects.values_list("name", flat=True))
-        self.assertTrue({"Parish Admin", "Parish Priest", "Secretary", "Treasurer", "Outstation Leader", "Read only"} <= names)
+        self.assertTrue({"Parish Admin", "Parish Priest", "Secretary", "Parish Treasurer", "Outstation Leader", "Read only"} <= names)
 
 
 class ParishTests(Base):

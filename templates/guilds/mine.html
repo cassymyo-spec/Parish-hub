@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Guild finance · Parish Hub{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Guild finance</h1></div></div>
+<div class="card rows">
+{% for guild in guilds %}<a class="row" href="{% url 'guilds:detail' guild.pk %}"><span class="grow"><b>{{ guild.name }}</b></span></a>
+{% empty %}<div class="empty"><b>No guild assigned yet</b>Ask the secretary to add you as treasurer on your guild.</div>{% endfor %}
+</div>
+{% endblock %}

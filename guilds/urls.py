@@ -4,6 +4,7 @@ app_name = "guilds"
 urlpatterns = [
  path("guilds/", views.guild_list, name="list"),
  path("guilds/new/", views.guild_create, name="create"),
+ path("guilds/mine/", views.my_guild_finance, name="mine"),
  path("guilds/<uuid:pk>/", views.guild_detail, name="detail"),
  path("guilds/<uuid:pk>/edit/", views.guild_edit, name="edit"),
  path("guilds/<uuid:pk>/members/add/", views.member_add, name="member_add"),

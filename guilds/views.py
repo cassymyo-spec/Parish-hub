@@ -4,7 +4,8 @@ import uuid
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from accounts.permissions import require
+from django.contrib.auth.decorators import login_required
+from accounts.permissions import forbidden, require
 from accounts.services import current_parish, record
 from people.models import Congregant
 from core.modal import modal_form
@@ -14,6 +15,24 @@ from finance.models import FinanceAccount, FinanceCategory, FinanceTransaction
 from governance.models import GovernanceSettings
 from .models import Guild, GuildMembership, GuildOfficer, GuildTerm
 from .forms import AddMemberForm, GuildAccountForm, GuildForm, GuildMoneyForm, GuildTransferForm, OfficerForm, TermForm, TransferForm
+
+
+def money_allowed(user, guild, op):
+    """Parish finance staff, or a treasurer of this particular guild."""
+    if has_permission(user, f"finance.{op}"):
+        return True
+    return has_permission(user, f"guild_finance.{op}") and guild.treasurers.filter(pk=user.pk).exists()
+
+
+@login_required
+def my_guild_finance(request):
+    parish = current_parish(request.user)
+    guilds = list(request.user.treasurer_of.filter(parish=parish)) if parish else []
+    if not has_permission(request.user, "guild_finance.view"):
+        return forbidden(request)
+    if len(guilds) == 1:
+        return redirect("guilds:detail", pk=guilds[0].pk)
+    return render(request, "guilds/mine.html", {"guilds": guilds})
 
 
 def parish_or_none(user):
@@ -37,7 +56,7 @@ def guild_create(request):
     parish = parish_or_none(request.user)
     form = GuildForm(request.POST or None, user=request.user, parish=parish)
     if request.method == "POST" and form.is_valid():
-        obj = form.save(commit=False); obj.parish = parish; obj.save()
+        obj = form.save(commit=False); obj.parish = parish; obj.save(); form.save_m2m()
         record(request.user, "created", "Guild", obj.name, parish=parish)
         messages.success(request, "Guild created.")
         return redirect("guilds:detail", pk=obj.pk)
@@ -52,9 +71,11 @@ def guild_edit(request, pk):
         form.save(); messages.success(request, "Guild updated."); return redirect("guilds:detail", pk=obj.pk)
     return render(request, "partials/page_form.html", {"form": form, "title": "Edit guild", "submit_label": "Save guild", "guild": obj})
 
-@require("guilds.view")
+@login_required
 def guild_detail(request, pk):
     parish = parish_or_none(request.user); guild = get_object_or_404(Guild, parish=parish, pk=pk)
+    if not has_permission(request.user, "guilds.view") and not money_allowed(request.user, guild, "view"):
+        return forbidden(request)
     memberships = guild.memberships.filter(status="active").select_related("congregant").order_by("congregant__last_name", "congregant__first_name")
     history = guild.memberships.exclude(status="active").select_related("congregant").order_by("-ended_on")[:30]
     term = guild.terms.filter(status="active").first()
@@ -62,7 +83,10 @@ def guild_detail(request, pk):
     context = {"guild": guild, "memberships": memberships, "history": history, "term": term, "officers": officers,
                "chair": next((o.congregant.full_name for o in officers if o.position == "chairman"), guild.leader),
                "past_terms": guild.terms.filter(status="completed").prefetch_related("officers__congregant")}
-    if has_permission(request.user, "finance.view"):
+    if money_allowed(request.user, guild, "view"):
+        context.update(can_record=money_allowed(request.user, guild, "create"),
+                       can_void=money_allowed(request.user, guild, "edit"),
+                       parish_finance=has_permission(request.user, "finance.edit"))
         accounts = list(guild.accounts.all())
         posted = FinanceTransaction.objects.filter(parish=parish, account__guild=guild, status="posted")
         context.update(
@@ -179,9 +203,11 @@ def officer_remove(request, pk, officer_pk):
 
 
 @modal_form
-@require("finance.create")
+@login_required
 def account_add(request, pk):
     parish, guild = _guild(request, pk)
+    if not money_allowed(request.user, guild, "create"):
+        return forbidden(request)
     form = GuildAccountForm(request.POST or None, parish=parish)
     if request.method == "POST" and form.is_valid():
         FinanceAccount.objects.create(parish=parish, guild=guild, **form.cleaned_data)
@@ -192,9 +218,11 @@ def account_add(request, pk):
 
 
 @modal_form
-@require("finance.create")
+@login_required
 def money_add(request, pk):
     parish, guild = _guild(request, pk)
+    if not money_allowed(request.user, guild, "create"):
+        return forbidden(request)
     form = GuildMoneyForm(request.POST or None, parish=parish, guild=guild)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -208,9 +236,11 @@ def money_add(request, pk):
 
 
 @modal_form
-@require("finance.create")
+@login_required
 def transfer_to_parish(request, pk):
     parish, guild = _guild(request, pk)
+    if not money_allowed(request.user, guild, "create"):
+        return forbidden(request)
     with transaction.atomic():
         list(guild.accounts.select_for_update())  # one transfer at a time, so a balance is not spent twice
         form = GuildTransferForm(request.POST or None, parish=parish, guild=guild)
@@ -232,11 +262,16 @@ def transfer_to_parish(request, pk):
     return _form_page(request, form, "Transfer to parish", guild, "Transfer")
 
 
-@require("finance.edit")
+@login_required
 @require_POST
 def money_void(request, pk, transaction_pk):
     parish, guild = _guild(request, pk)
+    if not money_allowed(request.user, guild, "edit"):
+        return forbidden(request)
     item = get_object_or_404(FinanceTransaction, pk=transaction_pk, parish=parish, account__guild=guild, status="posted")
+    if item.transfer_ref and not has_permission(request.user, "finance.edit"):
+        messages.error(request, "Only the parish treasurer can reverse a transfer to the parish.")
+        return redirect("guilds:detail", pk=guild.pk)
     item.void(request.user)
     record(request.user, "deleted", "Finance transaction", item.description, guild.name, parish=parish)
     messages.success(request, "Transaction voided.")

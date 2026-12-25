@@ -6,7 +6,7 @@
   <section class="fin-head">
     <div class="fin-head-copy">
       <h1>{{ title }}</h1>
-      <p>{% if form.instance.pk %}Update this category's name, type or availability.{% else %}Create an income or expense category for new transactions.{% endif %}</p>
+      <p>{% if form.editing %}Update this category's name, type or availability.{% else %}Create an income or expense category for new transactions.{% endif %}</p>
     </div>
     <div class="fin-actions">
       <a class="btn btn-secondary" href="{% url 'finance:categories' %}">{% icon "chevron-left" 16 %}<span>Back to categories</span></a>
@@ -44,7 +44,7 @@
         <span class="fin-form-note">Categories keep receipts and payments organised in reports.</span>
         <div class="fin-form-actions">
           <a class="btn btn-secondary" href="{% url 'finance:categories' %}">Cancel</a>
-          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.instance.pk %}Save changes{% else %}Save category{% endif %}</span></button>
+          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.editing %}Save changes{% else %}Save category{% endif %}</span></button>
         </div>
       </div>
     </form>

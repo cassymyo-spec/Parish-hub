@@ -9,7 +9,7 @@
       <p>Review parish income, expenditure and category performance for any period.</p>
     </div>
     <div class="fin-actions">
-      <a class="btn btn-secondary" href="{% url 'finance:report_csv' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">{% icon "file-text" 16 %}<span>Export CSV</span></a>
+      <a class="btn btn-secondary" href="{% url 'finance:report_csv' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}" download>{% icon "file-text" 16 %}<span>Export CSV</span></a>
     </div>
   </section>
 

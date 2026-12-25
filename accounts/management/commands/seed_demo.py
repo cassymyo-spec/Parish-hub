@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand
 
+from access_control.context import tenant_context
 from accounts.models import Role, User
 from datetime import date
 
@@ -14,7 +15,7 @@ PEOPLE = [
     ("Tendai", "Chikwanha", "fr.tendai@stpauls.test", "Parish Priest", "assistant_priest", "", []),
     ("Joseph", "Ndlovu", "dcn.ndlovu@stpauls.test", "Parish Priest", "deacon", "", ["Bvirindi"]),
     ("Grace", "Mutasa", "grace@stpauls.test", "Secretary", "", "Parish Secretary", []),
-    ("Farai", "Sibanda", "farai@stpauls.test", "Treasurer", "", "Treasurer", []),
+    ("Farai", "Sibanda", "farai@stpauls.test", "Parish Treasurer", "", "Treasurer", []),
     ("Rudo", "Makoni", "rudo@stpauls.test", "Outstation Leader", "", "Catechist", ["St Luke"]),
 ]
 
@@ -22,7 +23,12 @@ PEOPLE = [
 class Command(BaseCommand):
     help = "Create a demo parish with sample users."
 
-    def handle(self, *args, **opts):
+    def handle(self, *args, **options):
+        # PostgreSQL row-level security hides tenant tables from commands without a context.
+        with tenant_context(platform_admin=True):
+            self.run(*args, **options)
+
+    def run(self, *args, **opts):
         diocese, _ = Diocese.objects.get_or_create(name="Mutare")
         deanery, _ = Deanery.objects.get_or_create(diocese=diocese, name="Mutare Deanery")
         parish, _ = Parish.objects.get_or_create(

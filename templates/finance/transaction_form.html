@@ -6,7 +6,7 @@
   <section class="fin-head">
     <div class="fin-head-copy">
       <h1>{{ title }}</h1>
-      <p>{% if form.instance.pk %}Update the details of this financial entry.{% else %}Record parish income or expenses against the right account and category.{% endif %}</p>
+      <p>{% if form.editing %}Update the details of this financial entry.{% else %}Record parish income or expenses against the right account and category.{% endif %}</p>
     </div>
     <div class="fin-actions">
       <a class="btn btn-secondary" href="{% url 'finance:transactions' %}">{% icon "chevron-left" 16 %}<span>Back to transactions</span></a>
@@ -124,7 +124,7 @@
         <span class="fin-form-note">{% if form.kind.value == 'expense' %}Posted payments reduce the selected account balance and appear in reports.{% else %}Posted receipts increase the selected account balance and appear in reports.{% endif %}</span>
         <div class="fin-form-actions">
           <a class="btn btn-secondary" href="{% url 'finance:transactions' %}">Cancel</a>
-          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.instance.pk %}Save changes{% else %}Save transaction{% endif %}</span></button>
+          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.editing %}Save changes{% else %}Save transaction{% endif %}</span></button>
         </div>
       </div>
     </form>

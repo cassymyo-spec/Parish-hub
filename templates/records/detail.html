@@ -45,7 +45,7 @@
           <td data-label="Change summary">{{ version.change_summary|default:"—" }}</td>
           <td data-label="Uploaded by">{{ version.uploaded_by|default:"—" }}</td>
           <td data-label="Date">{{ version.created_at|date:"j M Y H:i" }}</td>
-          <td data-label=""><a class="btn btn-secondary btn-sm" href="{% url 'records:version_download' version.pk %}">{% icon "download" 14 %}Download</a></td>
+          <td data-label=""><a class="btn btn-secondary btn-sm" href="{% url 'records:version_download' version.pk %}" download>{% icon "download" 14 %}Download</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="hint">No file has been uploaded yet.</td></tr>

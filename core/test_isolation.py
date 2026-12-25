@@ -10,6 +10,10 @@ from finance.models import FinanceAccount, FinanceCategory, FinanceTransaction
 from guilds.models import Guild, GuildMembership
 from people.models import Congregant, Family, Section
 from sacraments.models import Baptism, Confirmation, Marriage, FirstCommunion, Ordination
+from communications.models import Announcement, Notification
+from governance.models import LeadershipAppointment, LeadershipCommittee
+from meetings.models import ActionItem, Meeting
+from records.models import Document, DocumentVersion
 
 
 def uuid_routes(patterns=None, namespace=""):
@@ -57,6 +61,21 @@ class IsolationTests(TestCase):
                 parish=b, groom_name="G", bride_name="H", date=date(2026, 1, 1), place="B", minister="B"
             ),
         }
+        meeting = Meeting.objects.create(title="B meet", scope_type="parish", parish=b, starts_at="2026-03-01T10:00Z")
+        document = Document.objects.create(title="B doc", scope_type="parish", parish=b)
+        committee = LeadershipCommittee.objects.create(scope_type="parish", parish=b, term_start=date(2026, 1, 1))
+        announcement = Announcement.objects.create(title="B news", body="x", scope_type="parish", parish=b, created_by=cls.admin)
+        cls.objects.update({
+            "governance": committee,
+            "appointment": LeadershipAppointment.objects.create(committee=committee, congregant=person, position="chairman", appointed_on=date(2026, 2, 1)),
+            "meetings": meeting,
+            "action": ActionItem.objects.create(meeting=meeting, title="x"),
+            "records": document,
+            "version": DocumentVersion.objects.bulk_create([DocumentVersion(document=document, version_number=1, file="private_records/x.pdf")])[0],
+            "communications": announcement,
+            "notification": Notification.objects.create(announcement=announcement, recipient=cls.objects["user"]),
+        })
+        cls.objects["deanery"] = Deanery.objects.create(name="B deanery", diocese=Diocese.objects.create(name="B diocese"))
         cls.objects["parishmember"] = cls.objects["user"].memberships.get()
         cls.objects["overseer"] = cls.objects["user"]
 
@@ -65,7 +84,14 @@ class IsolationTests(TestCase):
 
     def urls(self):
         for ns, name, args in uuid_routes():
-            if "transaction_pk" in args:
+            new_apps = {"governance", "meetings", "records", "communications"}
+            if ns in new_apps:
+                special = {"appointment_delete": "appointment", "action_status": "action", "version_download": "version", "read": "notification"}
+                values = [self.objects[special.get(name, ns)].pk]
+                if "str" in args or name in ("status", "action_status"):
+                    values.append("completed")
+                yield reverse(f"{ns}:{name}", args=values)
+            elif "transaction_pk" in args:
                 yield reverse(f"{ns}:{name}", args=[self.objects["guild"].pk, self.objects["transaction"].pk])
             elif "officer_pk" in args:
                 yield reverse(f"{ns}:{name}", args=[self.objects["guild"].pk, self.objects["membership"].pk])

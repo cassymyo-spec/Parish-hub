@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
+from access_control.context import tenant_context
 from accounts.models import ParishMembership, Role, User
 from core.models import Deanery, Diocese, Parish
 
@@ -14,7 +15,12 @@ class Command(BaseCommand):
         parser.add_argument("--diocese")
         parser.add_argument("--deanery")
 
-    def handle(self, *args, **opts):
+    def handle(self, *args, **options):
+        # PostgreSQL row-level security hides tenant tables from commands without a context.
+        with tenant_context(platform_admin=True):
+            self.run(*args, **options)
+
+    def run(self, *args, **opts):
         try:
             user = User.objects.get(email=opts["email"].lower()) if opts["email"] else None
             parish = Parish.objects.get(name=opts["parish"]) if opts["parish"] else None

@@ -111,8 +111,9 @@ class MeetingAttendance(models.Model):
         constraints = [models.UniqueConstraint(fields=["meeting", "congregant"], name="unique_meeting_attendee")]
 
     def clean(self):
-        m, c = self.meeting, self.congregant
-        if not person_in_meeting_scope(m, c):
+        if not self.meeting_id or not self.congregant_id:
+            return
+        if not person_in_meeting_scope(self.meeting, self.congregant):
             raise ValidationError({"congregant": "The attendee must belong to this meeting's organisational area."})
 
     def save(self, *args, **kwargs):

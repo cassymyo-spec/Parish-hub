@@ -441,7 +441,7 @@ def report_csv(request):
     parish = parish_required(request)
     start, end = parse_period(request)
     qs = transaction_queryset(parish).filter(status="posted", date__range=(start, end))
-    response = HttpResponse("Date,Type,Account,Category,Reference,Description,Payee,Amount\\n", content_type="text/csv")
+    response = HttpResponse("Date,Type,Account,Category,Reference,Description,Payee,Amount\r\n", content_type="text/csv")
     response["Content-Disposition"] = f'attachment; filename="church-finance-{start}-{end}.csv"'
     for item in qs:
         values = [item.date.isoformat(), item.get_kind_display(), item.account.name, item.category.name, item.reference, item.description, item.payer_payee, str(item.amount)]

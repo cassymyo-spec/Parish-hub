@@ -290,7 +290,10 @@ class RoleForm(StyledMixin, forms.ModelForm):
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         parish = self.instance.parish if self.instance.parish_id else self.actor.parish
-        if Role.available(parish).filter(name__iexact=name).exclude(pk=self.instance.pk).exists():
+        clashes = Role.available(parish).filter(name__iexact=name).exclude(pk=self.instance.pk)
+        if self.instance.is_system:
+            clashes = clashes.exclude(parish=None)
+        if clashes.exists():
             raise forms.ValidationError("A role with this name already exists.")
         return name
 

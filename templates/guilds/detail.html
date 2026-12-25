@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load ui %}
 {% block title %}{{ guild.name }} · Parish Hub{% endblock %}
 {% block content %}
-<a class="back" href="{% url 'guilds:list' %}">{% icon "chevron-left" 16 %}Guilds</a>
+{% if user|can:"guilds.view" %}<a class="back" href="{% url 'guilds:list' %}">{% icon "chevron-left" 16 %}Guilds</a>{% endif %}
 <div class="page-head"><div><h1>{{ guild.name }}</h1><p>{{ guild.description|default:guild.get_age_group_display }}</p></div>
   <div class="actions">
     {% if user|can:"guilds.edit" %}{% url 'guilds:edit' guild.pk as edit %}<a class="btn btn-secondary" href="{{ edit }}" hx-get="{{ edit }}" hx-target="#modal-root">{% icon "pencil" 16 %}Edit</a>{% endif %}
@@ -41,9 +41,9 @@
 <div class="card rows">
 {% for a in accounts %}<div class="row"><span class="grow"><b>{{ a.name }}</b><span class="hint">{{ a.get_account_type_display }} account</span></span><b>{{ a.balance_at|floatformat:2 }}</b></div>
 {% empty %}<div class="empty"><b>No guild account yet</b>Add a cash or bank account to start recording money.</div>{% endfor %}
-{% for t in transactions %}<div class="row"><span class="grow"><b>{{ t.description }}</b><span class="hint">{{ t.date|date:"j M Y" }}, {{ t.account.name }}</span></span><span class="badge {% if t.kind == 'income' %}badge-green{% else %}badge-red{% endif %}">{% if t.kind == 'income' %}+{% else %}-{% endif %}{{ t.amount }}</span>{% if user|can:"finance.edit" %}<form method="post" action="{% url 'guilds:money_void' guild.pk t.pk %}" onsubmit="return confirm('Void this transaction? A transfer is reversed on both sides.')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Void {{ t.description }}">{% icon "x" 16 %}</button></form>{% endif %}</div>{% endfor %}
+{% for t in transactions %}<div class="row"><span class="grow"><b>{{ t.description }}</b><span class="hint">{{ t.date|date:"j M Y" }}, {{ t.account.name }}</span></span><span class="badge {% if t.kind == 'income' %}badge-green{% else %}badge-red{% endif %}">{% if t.kind == 'income' %}+{% else %}-{% endif %}{{ t.amount }}</span>{% if can_void and not t.transfer_ref or parish_finance %}<form method="post" action="{% url 'guilds:money_void' guild.pk t.pk %}" onsubmit="return confirm('Void this transaction? A transfer is reversed on both sides.')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Void {{ t.description }}">{% icon "x" 16 %}</button></form>{% endif %}</div>{% endfor %}
 </div>
-{% if user|can:"finance.create" %}<div class="actions guild-actions">
+{% if can_record %}<div class="actions guild-actions">
 {% if accounts %}{% url 'guilds:money_add' guild.pk as u %}<a class="btn btn-primary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "plus" 16 %}Record money</a>{% endif %}
 {% if accounts %}{% url 'guilds:transfer_to_parish' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "arrow-right" 16 %}Transfer to parish</a>{% endif %}
 {% url 'guilds:account_add' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "wallet" 16 %}Add account</a>

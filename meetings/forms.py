@@ -37,7 +37,7 @@ class MeetingForm(StyledMixin, forms.ModelForm):
             self.fields["outstation"].queryset = station_qs
             self.fields["parish"].initial = parish
             self.fields["scope_type"].initial = choices[0][0] if choices else Meeting.PARISH
-        if self.instance and self.instance.pk:
+        if not self.instance._state.adding:
             for name in ("scope_type", "diocese", "deanery", "parish", "outstation"):
                 self.fields[name].disabled = True
         self.fields["starts_at"].input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
@@ -57,13 +57,31 @@ class MeetingForm(StyledMixin, forms.ModelForm):
         return cleaned
 
 
-class AgendaForm(StyledMixin, forms.ModelForm):
+class MeetingChildMixin(StyledMixin):
+    """Model validation needs the meeting, which is not a form field."""
+
+    unique_field = unique_message = None
+
+    def __init__(self, *args, meeting, **kwargs):
+        kwargs.setdefault("auto_id", f"id_{type(self).__name__.lower()}_%s")
+        super().__init__(*args, **kwargs)
+        self.instance.meeting = meeting
+
+    def clean(self):
+        data = super().clean()
+        value = data.get(self.unique_field) if self.unique_field else None
+        if value and type(self.instance).objects.filter(meeting=self.instance.meeting, **{self.unique_field: value}).exists():
+            self.add_error(self.unique_field, self.unique_message)
+        return data
+
+
+class AgendaForm(MeetingChildMixin, forms.ModelForm):
     class Meta:
         model = MeetingAgendaItem
         fields = ["title", "notes", "presenter"]
         widgets = {"notes": forms.Textarea(attrs={"rows":2})}
     def __init__(self, *args, meeting, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, meeting=meeting, **kwargs)
         self.fields["presenter"].queryset = eligible_congregants(meeting)
 
 def eligible_congregants(meeting):
@@ -73,12 +91,13 @@ def eligible_congregants(meeting):
     if meeting.scope_type == Meeting.DEANERY: return qs.filter(parish__deanery_id=meeting.deanery_id)
     return qs.filter(parish__diocese_id=meeting.diocese_id)
 
-class AttendanceForm(StyledMixin, forms.ModelForm):
+class AttendanceForm(MeetingChildMixin, forms.ModelForm):
+    unique_field, unique_message = "congregant", "Attendance is already recorded for this person."
     class Meta:
         model = MeetingAttendance
         fields = ["congregant", "status", "notes"]
     def __init__(self, *args, meeting, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, meeting=meeting, **kwargs)
         self.fields["congregant"].queryset = eligible_congregants(meeting).select_related("parish")
 
 class MinutesForm(StyledMixin, forms.ModelForm):
@@ -87,21 +106,22 @@ class MinutesForm(StyledMixin, forms.ModelForm):
         fields = ["opening_prayer", "proceedings", "closing_prayer"]
         widgets = {f: forms.Textarea(attrs={"rows":5}) for f in ("opening_prayer","proceedings","closing_prayer")}
 
-class ResolutionForm(StyledMixin, forms.ModelForm):
+class ResolutionForm(MeetingChildMixin, forms.ModelForm):
+    unique_field, unique_message = "reference", "This meeting already has a resolution with that reference."
     class Meta:
         model = Resolution
         fields = ["reference", "title", "decision", "proposed_by", "outcome"]
         widgets = {"decision": forms.Textarea(attrs={"rows":3})}
     def __init__(self, *args, meeting, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, meeting=meeting, **kwargs)
         self.fields["proposed_by"].queryset = eligible_congregants(meeting)
 
-class ActionForm(StyledMixin, forms.ModelForm):
+class ActionForm(MeetingChildMixin, forms.ModelForm):
     class Meta:
         model = ActionItem
         fields = ["resolution", "title", "description", "assignee", "due_date", "status"]
         widgets = {"due_date": forms.DateInput(attrs={"type":"date"}), "description": forms.Textarea(attrs={"rows":2})}
     def __init__(self, *args, meeting, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, meeting=meeting, **kwargs)
         self.fields["resolution"].queryset = meeting.resolutions.all()
         self.fields["assignee"].queryset = eligible_congregants(meeting)

@@ -10,7 +10,7 @@
     </div>
     <div class="fin-actions">
       <button class="btn btn-secondary" type="button" data-print>{% icon "printer" 16 %}<span>Print</span></button>
-      <a class="btn btn-secondary" href="{% url 'finance:report_csv' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">{% icon "file-text" 16 %}<span>Export CSV</span></a>
+      <a class="btn btn-secondary" href="{% url 'finance:report_csv' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}" download>{% icon "file-text" 16 %}<span>Export CSV</span></a>
       {% if user|can:"finance.create" %}
       <a class="btn btn-primary" href="{% url 'finance:transaction_create' %}">{% icon "plus" 16 %}<span>New entry</span></a>
       {% endif %}

@@ -12,7 +12,8 @@ MODULES = [
     ("families", "Families and sections"),
     ("sacraments", "Sacraments"),
     ("certificates", "Certificates"),
-    ("finance", "Finance"),
+    ("finance", "Parish finance"),
+    ("guild_finance", "Own guild finance"),
     ("guilds", "Guilds"),
     ("governance", "Leadership and governance"),
     ("meetings", "Meetings and resolutions"),
@@ -34,6 +35,8 @@ def module_ops(module):
         return [op for op in OPS if op[0] == "view"]
     if module in VIEW_EDIT:
         return [op for op in OPS if op[0] in ("view", "edit")]
+    if module == "guild_finance":
+        return [op for op in OPS if op[0] != "delete"]
     return OPS
 
 
@@ -51,7 +54,12 @@ def grant(modules, ops):
 
 
 _records = ["congregants", "families", "sacraments", "certificates", "guilds"]
+_crud = ["view", "create", "edit", "delete"]
+_view_all = {c for c in ALL_CODES if c.endswith(".view") and c != "settings.view"}
+_secretary = grant(["congregants", "families", "guilds", "communications"], _crud)
+_treasurer_base = {"congregants.view", "governance.view"}
 
+# Defaults only: a Parish Admin can edit any of these (except full access) for their parish.
 DEFAULT_ROLES = [
     {
         "name": "Parish Admin",
@@ -65,15 +73,24 @@ DEFAULT_ROLES = [
         "permissions": set(ALL_CODES)
         - {"users.delete", "roles.create", "roles.edit", "roles.delete", "parish.delete", "settings.view", "settings.edit"},
     },
+    {"name": "Chairman", "description": "Sees everything. Changes nothing.", "permissions": _view_all},
+    {"name": "Vice Chairman", "description": "Sees everything. Changes nothing.", "permissions": _view_all},
+    {"name": "Secretary", "description": "Manages congregants, families, guilds and communications.", "permissions": _secretary},
+    {"name": "Vice Secretary", "description": "Manages congregants, families, guilds and communications.", "permissions": _secretary},
     {
-        "name": "Secretary",
-        "description": "Maintains congregant records, sacraments and certificates.",
-        "permissions": grant(_records, ["view", "create", "edit"]) | {"users.view", "reports.view", "parish.view", "governance.view", "meetings.view", "meetings.create", "meetings.edit", "records.view", "records.create", "records.edit", "communications.view", "communications.create", "communications.edit"},
+        "name": "Parish Treasurer",
+        "description": "Manages parish finances. Views congregants and leadership.",
+        "permissions": grant(["finance"], _crud) | _treasurer_base,
     },
     {
-        "name": "Treasurer",
-        "description": "Records and reviews parish finances.",
-        "permissions": grant(["finance"], ["view", "create", "edit", "delete"]) | {"reports.view", "congregants.view", "parish.view", "governance.view", "meetings.view", "records.view", "communications.view"},
+        "name": "Guild Treasurer",
+        "description": "Manages money for their own guild. Views congregants and leadership.",
+        "permissions": grant(["guild_finance"], _crud) | _treasurer_base,
+    },
+    {
+        "name": "Committee Member",
+        "description": "Read only. No finances, users or settings.",
+        "permissions": grant(_records + ["governance", "meetings", "records", "communications"], ["view"]) | {"parish.view"},
     },
     {
         "name": "Outstation Leader",

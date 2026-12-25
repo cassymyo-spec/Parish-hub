@@ -40,7 +40,7 @@ class DocumentForm(StyledMixin, forms.ModelForm):
             self.fields["outstation"].queryset = stations
             self.fields["parish"].initial = parish
             self.fields["scope_type"].initial = choices[0][0] if choices else Document.PARISH
-        if self.instance and self.instance.pk:
+        if not self.instance._state.adding:
             for name in ("scope_type", "diocese", "deanery", "parish", "outstation"):
                 self.fields[name].disabled = True
 

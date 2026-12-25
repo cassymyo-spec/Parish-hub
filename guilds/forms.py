@@ -2,6 +2,7 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 from accounts.forms import StyledMixin
+from accounts.models import ParishMembership, User
 from core.crud import ScopedForm, DateInput
 from people.models import Congregant
 from finance.models import FinanceAccount, FinanceTransaction
@@ -17,7 +18,7 @@ class GuildForm(ScopedForm):
 
     class Meta:
         model = Guild
-        fields = ["name", "age_group", "leader", "meeting_day", "advisors", "description", "is_active"]
+        fields = ["name", "age_group", "leader", "meeting_day", "treasurers", "advisors", "description", "is_active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *args, **kwargs):
@@ -29,6 +30,16 @@ class GuildForm(ScopedForm):
                 status=Congregant.STATUSES[0][0],
             ).order_by("last_name", "first_name")
         self.fields["advisors"].queryset = advisor_qs
+        treasurers = User.objects.none()
+        if self.parish is not None:
+            members = ParishMembership.objects.filter(parish=self.parish, is_active=True).select_related("role")
+            ids = [m.user_id for m in members if m.role and "guild_finance.view" in m.role.codes and not m.role.grants_all]
+            treasurers = User.objects.filter(pk__in=ids, is_active=True)
+        self.fields["treasurers"].queryset = treasurers
+        self.fields["treasurers"].required = False
+        self.fields["treasurers"].help_text = "Users with a guild treasurer role. They can manage this guild's money."
+        if not self.instance._state.adding:
+            self.initial["treasurers"] = list(self.instance.treasurers.all())
         self.fields["advisors"].label = "Advisors"
         self.fields["advisors"].help_text = "Youth guilds only. Search and select one or more congregants."
 
@@ -48,6 +59,7 @@ class GuildForm(ScopedForm):
         obj = super().save(commit=commit)
         if commit:
             obj.advisors.set(self.cleaned_data.get("advisors", []))
+            obj.treasurers.set(self.cleaned_data.get("treasurers", []))
         return obj
 
 class MembershipForm(StyledMixin, forms.Form):

@@ -29,7 +29,12 @@ class Role(SyncModel):
 
     @classmethod
     def available(cls, parish):
-        return cls.objects.filter(models.Q(parish=None) | models.Q(parish=parish))
+        roles = cls.objects.filter(models.Q(parish=None) | models.Q(parish=parish))
+        if parish:
+            # A parish's own version of a default role replaces the shared one.
+            edited = cls.objects.filter(parish=parish, is_system=True).values("name")
+            roles = roles.exclude(parish=None, name__in=edited)
+        return roles
 
     def __str__(self):
         return self.name

@@ -24,6 +24,10 @@ class CongregantChoice(forms.ModelChoiceField):
 
 
 class FinanceTransactionForm(forms.ModelForm):
+    @property
+    def editing(self):
+        return not self.instance._state.adding
+
     class Meta:
         model = FinanceTransaction
         fields = ["kind", "date", "account", "category", "congregant", "reference", "description", "amount", "payer_payee", "notes", "status"]
@@ -67,7 +71,7 @@ class FinanceTransactionForm(forms.ModelForm):
         self.fields["description"].required = False
         self.fields["account"].empty_label = "Select an account"
         self.fields["category"].empty_label = "Select a category"
-        if not self.is_bound and not self.instance.pk:
+        if not self.is_bound and self.instance._state.adding:
             self.fields["kind"].initial = "income"
             self.fields["status"].initial = "posted"
         self.fields["status"].choices = [("posted", "Posted"), ("draft", "Draft")]
@@ -133,6 +137,10 @@ class FinanceTransactionForm(forms.ModelForm):
 
 
 class FinanceCategoryForm(forms.ModelForm):
+    @property
+    def editing(self):
+        return not self.instance._state.adding
+
     class Meta:
         model = FinanceCategory
         fields = ["kind", "name", "is_active"]
@@ -170,6 +178,10 @@ class FinanceCategoryForm(forms.ModelForm):
 
 
 class FinanceAccountForm(forms.ModelForm):
+    @property
+    def editing(self):
+        return not self.instance._state.adding
+
     class Meta:
         model = FinanceAccount
         fields = ["name", "account_type", "opening_balance", "opening_date", "is_active"]

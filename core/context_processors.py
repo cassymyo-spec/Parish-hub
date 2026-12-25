@@ -44,6 +44,8 @@ def shell(request):
         if name == "accounts:user_list" and section == "accounts:role":
             active = True
         items.append({"url": reverse(name), "label": label, "icon": icon, "active": active})
+    if not has_permission(user, "finance.view") and has_permission(user, "guild_finance.view"):
+        items.insert(1, {"url": reverse("guilds:mine"), "label": "Guild finance", "icon": "wallet", "active": current == "guilds:mine"})
     has_diocese_scope = user.is_superuser or user.dioceses.exists() or user.organization_memberships.filter(is_active=True).exists()
     if has_diocese_scope:
         items.insert(1, {"url": reverse("core:diocese"), "label": "Diocese", "icon": "landmark", "active": current == "core:diocese"})

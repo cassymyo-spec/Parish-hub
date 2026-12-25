@@ -75,7 +75,7 @@ class LeadershipCommittee(SyncModel):
         expected = self.scope_type
         if expected not in scope or not scope.get(expected) or sum(bool(v) for v in scope.values()) != 1:
             errors["scope_type"] = "Select exactly one matching organisational level."
-        if self.deanery_id and self.diocese_id != self.deanery.diocese_id:
+        if self.deanery_id and self.diocese_id and self.diocese_id != self.deanery.diocese_id:
             errors["diocese"] = "The deanery belongs to another diocese."
         if self.parish_id and self.deanery_id and self.parish.deanery_id != self.deanery_id:
             errors["parish"] = "The parish does not belong to this deanery."

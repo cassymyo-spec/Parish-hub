@@ -2,6 +2,7 @@ from getpass import getpass
 
 from django.core.management.base import BaseCommand, CommandError
 
+from access_control.context import tenant_context
 from accounts.models import Role, User
 from core.models import Deanery, Diocese, Outstation, Parish
 
@@ -20,7 +21,12 @@ class Command(BaseCommand):
         parser.add_argument("--outstation", action="append", default=[])
         parser.add_argument("--clergy-title", choices=[c for c, _ in User.CLERGY_TITLES])
 
-    def handle(self, *args, **opts):
+    def handle(self, *args, **options):
+        # PostgreSQL row-level security hides tenant tables from commands without a context.
+        with tenant_context(platform_admin=True):
+            self.run(*args, **options)
+
+    def run(self, *args, **opts):
         password = opts["password"] or getpass("Password: ")
         if not password:
             raise CommandError("A password is required.")

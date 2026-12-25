@@ -1,3 +1,4 @@
+from django.db import transaction
 import logging
 import uuid
 
@@ -28,7 +29,7 @@ from .forms import (
     RoleForm,
     UserForm,
 )
-from .models import ActivityLog, Role, User
+from .models import ActivityLog, Role, User, ParishMembership
 from .permissions import MODULES, OPS, forbidden, is_htmx, module_ops, require, toast_header
 from .tokens import reset_token_generator
 from . import throttle
@@ -409,11 +410,22 @@ def role_create(request):
 @require("roles.edit")
 def role_edit(request, pk):
     role = get_object_or_404(Role.available(request.user.parish), pk=pk)
+    original = None
     if role.parish_id is None and not request.user.is_superuser:
-        return fail("Shared roles are managed by the platform. Create a parish role instead.")
+        parish = request.user.parish
+        if role.grants_all or not request.user.is_parish_admin or not parish:
+            return fail("Only a Parish Admin can change a default role.")
+        # Save the change as this parish's own copy, leaving other parishes alone.
+        original = role
+        role = Role(parish=parish, name=original.name, description=original.description,
+                    permissions=sorted(original.codes), is_system=True)
     form = RoleForm(request.POST or None, instance=role, actor=request.user)
     if request.method == "POST" and form.is_valid():
-        role = form.save()
+        with transaction.atomic():
+            role = form.save()
+            if original:
+                ParishMembership.objects.filter(parish=role.parish, role=original).update(role=role)
+                User.objects.filter(parish=role.parish, role=original).update(role=role)
         record(request.user, "updated", "Role", role.name)
         return done(f"{role.name} updated.", refreshRoles={})
     return role_form_response(request, form, "Edit role", reverse("accounts:role_edit", args=[pk]), role)

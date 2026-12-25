@@ -32,6 +32,8 @@ class LeadershipCommitteeForm(StyledMixin, forms.ModelForm):
         selected = [data.get(x) for x in ("diocese", "deanery", "parish", "outstation")]
         if scope and (not data.get(scope) or sum(bool(x) for x in selected) != 1):
             self.add_error(scope, "Select only the matching organisational level.")
+        elif scope and LeadershipCommittee.objects.filter(status=LeadershipCommittee.ACTIVE, **{scope: data[scope]}).exists():
+            self.add_error(scope, "There is already an active committee here. Mark its term completed first.")
         return data
 
 class LeadershipCommitteeUpdateForm(StyledMixin, forms.ModelForm):
@@ -67,6 +69,9 @@ class LeadershipAppointmentForm(StyledMixin, forms.ModelForm):
         person = data.get("congregant")
         if person and LeadershipAppointment.objects.filter(committee=self.committee, congregant=person).exists():
             raise forms.ValidationError("This person is already appointed to this committee.")
+        position = data.get("position")
+        if position and position != LeadershipAppointment.MEMBER and LeadershipAppointment.objects.filter(committee=self.committee, position=position).exists():
+            self.add_error("position", "Someone already holds this position on the committee.")
         return data
 
 class GovernanceSettingsForm(StyledMixin, forms.ModelForm):

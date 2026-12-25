@@ -6,7 +6,7 @@
   <section class="fin-head">
     <div class="fin-head-copy">
       <h1>{{ title }}</h1>
-      <p>{% if form.instance.pk %}Update the account details, opening balance or status.{% else %}Create a cash or bank account and set its opening balance.{% endif %}</p>
+      <p>{% if form.editing %}Update the account details, opening balance or status.{% else %}Create a cash or bank account and set its opening balance.{% endif %}</p>
     </div>
     <div class="fin-actions">
       <a class="btn btn-secondary" href="{% url 'finance:accounts' %}">{% icon "chevron-left" 16 %}<span>Back to accounts</span></a>
@@ -44,7 +44,7 @@
         <span class="fin-form-note">Balances include posted transactions from the opening date onward.</span>
         <div class="fin-form-actions">
           <a class="btn btn-secondary" href="{% url 'finance:accounts' %}">Cancel</a>
-          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.instance.pk %}Save changes{% else %}Save account{% endif %}</span></button>
+          <button class="btn btn-primary" type="submit">{% icon "check" 16 %}<span>{% if form.editing %}Save changes{% else %}Save account{% endif %}</span></button>
         </div>
       </div>
     </form>

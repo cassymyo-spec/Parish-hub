@@ -104,6 +104,9 @@ def _editable(request, pk):
 def _add_child(request, pk, Form, Model, related_name, success):
     meeting, allowed = _editable(request,pk)
     if not allowed: return forbidden(request)
+    if meeting.status == Meeting.CANCELLED:
+        messages.error(request, "Cancelled meetings cannot be changed.")
+        return redirect("meetings:detail", pk=meeting.pk)
     form = Form(request.POST or None, meeting=meeting)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False); obj.meeting = meeting
@@ -113,7 +116,8 @@ def _add_child(request, pk, Form, Model, related_name, success):
         record(request.user,"created",Model.__name__,str(getattr(obj,"title",obj)),parish=meeting.parish_context)
         messages.success(request,success)
     else:
-        messages.error(request,"Please correct the form and try again.")
+        reason = next((errors[0] for errors in form.errors.values()), "Please correct the form and try again.")
+        messages.error(request, reason)
     return redirect("meetings:detail",pk=meeting.pk)
 
 @login_required
