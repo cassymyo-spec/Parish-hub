@@ -20,13 +20,13 @@
 <div class="row"><span class="grow"><b>Current term</b><span class="hint">{{ term.term_start|date:"j M Y" }} to {{ term.term_end|date:"j M Y" }}</span></span><span class="badge badge-green">Active</span></div>
 {% for o in officers %}
 <div class="row"><span class="avatar">{{ o.congregant.initials }}</span><span class="grow"><b>{{ o.congregant.full_name }}</b><span class="hint">{{ o.get_position_display }}{% if o.congregant.phone %}, {{ o.congregant.phone }}{% endif %}</span></span>
-{% if user|can:"guilds.edit" %}<form method="post" action="{% url 'guilds:officer_remove' guild.pk o.pk %}" onsubmit="return confirm('Remove this officer?')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove {{ o.congregant.full_name }}">{% icon "x" 16 %}</button></form>{% endif %}</div>
+{% if user|can:"guilds.edit" %}<form method="post" action="{% url 'guilds:officer_remove' guild.pk o.pk %}" data-confirm="Remove this officer?">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Remove {{ o.congregant.full_name }}">{% icon "x" 16 %}</button></form>{% endif %}</div>
 {% empty %}<div class="empty"><b>No officers yet</b>Add members first, then appoint them.</div>{% endfor %}
 {% else %}<div class="empty"><b>No leadership term</b>Start a term to appoint officers.</div>{% endif %}
 </div>
 {% if user|can:"guilds.edit" %}<div class="actions guild-actions">
 {% if term %}{% url 'guilds:officer_add' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "user-plus" 16 %}Add officer</a>
-<form method="post" action="{% url 'guilds:term_complete' guild.pk %}" onsubmit="return confirm('Mark this term completed?')">{% csrf_token %}<button class="btn btn-ghost" type="submit">Complete term</button></form>
+<form method="post" action="{% url 'guilds:term_complete' guild.pk %}" data-confirm="Mark this term completed?">{% csrf_token %}<button class="btn btn-ghost" type="submit">Complete term</button></form>
 {% else %}{% url 'guilds:term_create' guild.pk as u %}<a class="btn btn-secondary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "plus" 16 %}Start term</a>{% endif %}
 </div>{% endif %}
 {% for t in past_terms %}<p class="hint">{{ t.term_start|date:"Y" }} to {{ t.completed_on|date:"Y" }}: {% for o in t.officers.all %}{{ o.congregant.full_name }} ({{ o.get_position_display }}){% if not forloop.last %}, {% endif %}{% empty %}no officers{% endfor %}</p>{% endfor %}
@@ -41,7 +41,7 @@
 <div class="card rows">
 {% for a in accounts %}<div class="row"><span class="grow"><b>{{ a.name }}</b><span class="hint">{{ a.get_account_type_display }} account</span></span><b>{{ a.balance_at|floatformat:2 }}</b></div>
 {% empty %}<div class="empty"><b>No guild account yet</b>Add a cash or bank account to start recording money.</div>{% endfor %}
-{% for t in transactions %}<div class="row"><span class="grow"><b>{{ t.description }}</b><span class="hint">{{ t.date|date:"j M Y" }}, {{ t.account.name }}</span></span><span class="badge {% if t.kind == 'income' %}badge-green{% else %}badge-red{% endif %}">{% if t.kind == 'income' %}+{% else %}-{% endif %}{{ t.amount }}</span>{% if can_void and not t.transfer_ref or parish_finance %}<form method="post" action="{% url 'guilds:money_void' guild.pk t.pk %}" onsubmit="return confirm('Void this transaction? A transfer is reversed on both sides.')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Void {{ t.description }}">{% icon "x" 16 %}</button></form>{% endif %}</div>{% endfor %}
+{% for t in transactions %}<div class="row"><span class="grow"><b>{{ t.description }}</b><span class="hint">{{ t.date|date:"j M Y" }}, {{ t.account.name }}</span></span><span class="badge {% if t.kind == 'income' %}badge-green{% else %}badge-red{% endif %}">{% if t.kind == 'income' %}+{% else %}-{% endif %}{{ t.amount }}</span>{% if can_void and not t.transfer_ref or parish_finance %}<form method="post" action="{% url 'guilds:money_void' guild.pk t.pk %}" data-confirm="Void this transaction? A transfer is reversed on both sides.">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="Void {{ t.description }}">{% icon "x" 16 %}</button></form>{% endif %}</div>{% endfor %}
 </div>
 {% if can_record %}<div class="actions guild-actions">
 {% if accounts %}{% url 'guilds:money_add' guild.pk as u %}<a class="btn btn-primary" href="{{ u }}" hx-get="{{ u }}" hx-target="#modal-root">{% icon "plus" 16 %}Record money</a>{% endif %}
@@ -58,7 +58,7 @@
   <span class="grow"><b>{{ item.congregant.full_name }}</b><span class="hint">Joined {{ item.joined_on|date:"j M Y" }}{% if item.congregant.phone %}, {{ item.congregant.phone }}{% endif %}</span></span>
   {% if user|can:"guilds.edit" %}
   {% url 'guilds:transfer' item.pk as move %}<a class="btn btn-ghost btn-icon" href="{{ move }}" hx-get="{{ move }}" hx-target="#modal-root" aria-label="Transfer {{ item.congregant.full_name }}" title="Transfer">{% icon "arrow-right" 16 %}</a>
-  <form method="post" action="{% url 'guilds:leave' item.pk %}" onsubmit="return confirm('End this guild membership?')">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="End membership of {{ item.congregant.full_name }}" title="End membership">{% icon "x" 16 %}</button></form>
+  <form method="post" action="{% url 'guilds:leave' item.pk %}" data-confirm="End this guild membership?">{% csrf_token %}<button class="btn btn-ghost btn-icon" type="submit" aria-label="End membership of {{ item.congregant.full_name }}" title="End membership">{% icon "x" 16 %}</button></form>
   {% endif %}
 </div>
 {% empty %}<div class="empty"><b>No members yet</b>Add the first member of this guild.</div>

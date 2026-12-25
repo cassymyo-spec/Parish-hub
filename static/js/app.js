@@ -23,24 +23,53 @@
   }
 
   function toast(message, type) {
-    var host = $("#toasts");
-    if (!host || !message) return;
-    var el = document.createElement("div");
-    el.className = "toast " + (type || "info");
-    el.setAttribute("role", "status");
-    var bar = document.createElement("div");
-    bar.className = "bar";
-    var text = document.createElement("div");
-    text.textContent = message;
-    el.appendChild(bar);
-    el.appendChild(text);
-    host.appendChild(el);
-    var life = type === "error" ? 6500 : 4000;
-    setTimeout(function () {
-      el.classList.add("out");
-      setTimeout(function () { el.remove(); }, 220);
-    }, life);
+    if (!message || !window.Swal) return;
+    Swal.fire({
+      toast: true, position: "bottom-end", title: message,
+      icon: ["success", "error", "warning"].indexOf(type) > -1 ? type : "info",
+      showConfirmButton: false, showCloseButton: type === "error",
+      timer: type === "error" ? 6000 : 3000, timerProgressBar: true
+    });
   }
+
+  function ask(title, text, action) {
+    return Swal.fire({
+      title: title, text: text, icon: "warning", showCancelButton: true,
+      confirmButtonText: action || "Confirm", reverseButtons: true, focusCancel: true
+    }).then(function (r) { return r.isConfirmed; });
+  }
+
+  function confirmModal(root) {
+    var box = $("[data-swal]", root);
+    if (!box) return false;
+    var button = $(".btn-danger", root), heading = $(".modal-head h2", root);
+    var bold = $("b", box), title = bold ? bold.textContent : heading.textContent;
+    var copy = $("p", box) || box;
+    root.hidden = true;
+    ask(title, copy.textContent.trim(), button.textContent.trim()).then(function (ok) {
+      if (!ok) return closeModal();
+      button.addEventListener("htmx:afterRequest", function (e) {
+        if (!e.detail.successful || e.detail.xhr.status === 204) closeModal();
+        else root.hidden = false;
+      }, { once: true });
+      button.click();
+    });
+    return true;
+  }
+
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest && e.target.closest("form[data-confirm]");
+    if (!form || !window.Swal) return;
+    if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var submitter = e.submitter;
+    ask("Are you sure?", form.getAttribute("data-confirm")).then(function (ok) {
+      if (!ok) return;
+      form.dataset.confirmed = "1";
+      form.requestSubmit(submitter);
+    });
+  }, true);
 
   function pickerInputs(root) { return $$('input[type=radio], input[type=checkbox]', root); }
   function syncPicker(root) {
@@ -451,7 +480,7 @@
   function closeModal() {
     var root = modalRoot();
     stopCamera();
-    if (root) root.innerHTML = "";
+    if (root) { root.innerHTML = ""; root.hidden = false; }
   }
 
   function syncClergy(scope) {
@@ -628,6 +657,8 @@
   body.addEventListener("htmx:sendError", hidePageLoader);
   body.addEventListener("htmx:afterSwap", function (e) {
     if (e.target && e.target.id === "modal-root") {
+      e.target.hidden = false;
+      if (confirmModal(e.target)) return;
       syncClergy(e.target);
       initPickers(e.target);
       initLookups(e.target);
@@ -644,6 +675,7 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    if (window.Swal && Swal.isVisible() && !Swal.getPopup().classList.contains("swal2-toast")) return;
     if (activeCamera) { stopCamera(); return; }
     closeUserMenus();
 

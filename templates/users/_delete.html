@@ -3,7 +3,7 @@
 {% block title %}Delete user{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <div class="confirm">
+  <div class="confirm" data-swal>
     <div class="ic">{% icon "alert" 20 %}</div>
     <div><b>Delete {{ person.full_name }}?</b><p>This removes the account permanently. To keep the record, deactivate the user instead.</p></div>
   </div>

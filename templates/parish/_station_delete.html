@@ -3,7 +3,7 @@
 {% block title %}Delete outstation{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <div class="confirm">
+  <div class="confirm" data-swal>
     <div class="ic">{% icon "alert" 20 %}</div>
     <div><b>Delete {{ station.name }}?</b><p>{% if station.user_count %}{{ station.user_count }} user{{ station.user_count|pluralize }} {{ station.user_count|pluralize:"is,are" }} assigned here. Mark it inactive instead.{% else %}This removes the outstation.{% endif %}</p></div>
   </div>

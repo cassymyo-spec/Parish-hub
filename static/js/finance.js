@@ -87,15 +87,6 @@
     closeModal(modals[modals.length - 1]);
   }, true);
 
-  document.addEventListener("submit", function (e) {
-    var form = e.target && e.target.closest ? e.target.closest("form[data-confirm]") : null;
-    if (!form) return;
-    if (!window.confirm(form.getAttribute("data-confirm"))) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-
   document.addEventListener("click", function (e) {
     var printButton = e.target.closest ? e.target.closest("[data-print]") : null;
     if (printButton) {

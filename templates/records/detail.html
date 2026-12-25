@@ -25,7 +25,7 @@
     </form>
     {% endif %}
     {% if can_manage and document.status != "archived" %}
-    <form method="post" action="{% url 'records:archive' document.pk %}" onsubmit="return confirm('Archive this document? Existing versions will be retained.');">
+    <form method="post" action="{% url 'records:archive' document.pk %}" data-confirm="Archive this document? Existing versions will be retained.">
       {% csrf_token %}
       <button class="btn btn-ghost" type="submit">{% icon "archive" 16 %}Archive</button>
     </form>

@@ -136,7 +136,7 @@ def offline(request):
 
 @never_cache
 def service_worker(request):
-    body = render(request, "sw.js", {"precache": [static("css/app.css"), static("js/app.js"), static("js/htmx.min.js"), static("img/icon.svg"), static("img/graphite.png")]}).content
+    body = render(request, "sw.js", {"precache": [static("css/app.css"), static("js/app.js"), static("js/sweetalert2.all.min.js"), static("js/htmx.min.js"), static("img/icon.svg"), static("img/graphite.png")]}).content
     return HttpResponse(body, content_type="application/javascript", headers={"Service-Worker-Allowed": "/"})
 
 

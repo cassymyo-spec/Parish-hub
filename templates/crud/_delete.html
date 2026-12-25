@@ -3,7 +3,7 @@
 {% block title %}Delete {{ cfg.label }}{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <div class="confirm">
+  <div class="confirm" data-swal>
     <div class="ic">{% icon "alert" 20 %}</div>
     <div><b>Delete {{ obj }}?</b><p>This removes the record permanently. {{ cfg.delete_note }}</p></div>
   </div>

@@ -3,7 +3,7 @@
 {% block title %}Delete role{% endblock %}
 {% block content %}
 <div class="modal-body">
-  <div class="confirm">
+  <div class="confirm" data-swal>
     <div class="ic">{% icon "alert" 20 %}</div>
     <div><b>Delete {{ role.name }}?</b><p>{% if role.user_count %}{{ role.user_count }} user{{ role.user_count|pluralize }} still {{ role.user_count|pluralize:"has,have" }} this role. Reassign them first.{% else %}No users have this role.{% endif %}</p></div>
   </div>

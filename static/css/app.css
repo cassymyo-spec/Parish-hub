@@ -1045,3 +1045,9 @@ body .start .hero h1 { margin: 4px 0 0; color: #fff; }
 .quick a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; }
 .quick a .icon { color: var(--accent); }
 @media (max-width: 480px) { .hero dl { grid-template-columns: repeat(2, 1fr); } }
+
+.swal2-container { z-index: 10001 !important; }
+.swal2-popup { background: var(--surface) !important; color: var(--ink) !important; border-radius: 14px !important; font-family: inherit !important; }
+.swal2-title, .swal2-html-container { color: var(--ink) !important; }
+.swal2-title { font-size: 17px !important; }
+.swal2-confirm { background: #1a56db !important; }
